@@ -75,7 +75,7 @@ const PORTAL_NAV = {
   accountant: {
     tabs: [
       ['dashboard', 'Dashboard', 'house', ['dashboard']],
-      ['ledger', 'Fees', 'wallet', ['ledger', 'receipt-tools']],
+      ['ledger', 'Fees', 'wallet', ['ledger', 'receipt-tools', 'accountant-van']],
       ['notices', 'Notices', 'megaphone', ['notices']],
       ['settings', 'Profile', 'user-round', ['settings']]
     ],
