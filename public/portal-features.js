@@ -543,21 +543,11 @@ function fxLockLeaveButtons() {
 
 // ----------------------------------------------------------------------------- van / transport & live previews
 function renderStudentVanView(student) {
-  return `<div class="flex flex-col gap-2.5 animate-in h-full">
-    <div class="flex items-center justify-between gap-3 shrink-0">
-      <div class="min-w-0">
-        <span class="text-[10px] font-extrabold uppercase tracking-wider text-teal-700">Student transport</span>
-        <h1 class="text-lg sm:text-xl font-extrabold text-slate-900 mt-0.5">Van &amp; Transport</h1>
-        <p class="text-xs text-slate-600 mt-0.5 truncate">${h(student.name)} · ${h(student.studentClass || 'Student')}</p>
-      </div>
-      <button type="button" onclick="navigatePortal('dashboard')" aria-label="Close van dashboard" title="Close van dashboard" class="shrink-0 w-9 h-9 inline-flex items-center justify-center rounded-xl bg-white border border-slate-200/80 shadow-soft text-slate-600 hover:text-slate-900 hover:bg-slate-50 transition">
-        <i data-lucide="x" class="w-4 h-4" aria-hidden="true"></i>
-      </button>
-    </div>
+  return `<div class="h-full w-full animate-in">
     <iframe
       title="Van & Transport Dashboard"
       src="/assets/aistudio/Van___Transport_Dashboard_92ae4eb2.html?adm=${encodeURIComponent(student.adm)}"
-      class="w-full h-[calc(100dvh-165px)] md:h-[calc(100dvh-195px)] lg:h-[calc(100dvh-135px)] min-h-[500px] rounded-3xl border border-slate-200/80 bg-[#EEF6F5] shadow-soft"
+      class="h-full min-h-[500px] w-full border-0 bg-[#EEF6F5]"
     ></iframe>
   </div>`;
 }

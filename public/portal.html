@@ -2332,8 +2332,8 @@
               </header>
 
               <!-- Main Scrollable Viewport -->
-              <main id="portal-main-scroll" class="flex-1 overflow-y-auto no-scrollbar ${['fees', 'ledger', 'accountant-van', 'principal-fees', 'teacher-fees', 'teacher-van', 'principal-van'].includes(activeView) ? 'px-0' : 'px-4 sm:px-6 lg:px-8'} pt-4 lg:pt-6 pb-24 lg:pb-8">
-                <div class="w-full ${['fees', 'ledger', 'accountant-van', 'principal-fees', 'teacher-fees', 'teacher-van', 'principal-van'].includes(activeView) ? 'max-w-none' : 'max-w-4xl mx-auto'} space-y-5">
+              <main id="portal-main-scroll" class="flex-1 overflow-y-auto no-scrollbar ${['fees', 'ledger', 'van', 'accountant-van', 'principal-fees', 'teacher-fees', 'teacher-van', 'principal-van'].includes(activeView) ? 'px-0' : 'px-4 sm:px-6 lg:px-8'} ${activeView === 'van' ? 'pt-0 pb-0' : 'pt-4 lg:pt-6 pb-24 lg:pb-8'}">
+                <div class="w-full ${['fees', 'ledger', 'van', 'accountant-van', 'principal-fees', 'teacher-fees', 'teacher-van', 'principal-van'].includes(activeView) ? 'h-full max-w-none' : 'max-w-4xl mx-auto'} ${activeView === 'van' ? 'space-y-0' : 'space-y-5'}">
                   ${renderSubTabs(isStudentMode, effectiveRole, activeView)}
                   ${renderPortalActiveView(school)}
                 </div>
