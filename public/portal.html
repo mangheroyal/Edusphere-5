@@ -48,13 +48,25 @@
             lavenderCard: '#E4E0F3',
             lavenderIcon: '#55419D',
             skyCard: '#DFEFF5',
-            skyIcon: '#4EA5BD'
+            skyIcon: '#4EA5BD',
+            fee: {
+              50: '#EBF9FA',
+              100: '#D3F3EE',
+              200: '#BDECE6',
+              300: '#80DCE0',
+              400: '#35C8D0',
+              500: '#18B3B8',
+              600: '#0F8E93',
+              700: '#124E4B',
+              800: '#0E3E3B'
+            }
           },
           boxShadow: {
             'soft': '0 2px 12px -2px rgba(16, 24, 40, 0.04), 0 1px 4px -1px rgba(16, 24, 40, 0.02)',
             'card': '0 4px 24px -2px rgba(15, 23, 42, 0.06), 0 1px 4px -1px rgba(15, 23, 42, 0.04)',
             'float': '0 12px 32px -4px rgba(26, 115, 232, 0.22), 0 4px 12px -2px rgba(15, 23, 42, 0.08)',
-            'btn': '0 4px 14px 0 rgba(26, 115, 232, 0.35)'
+            'btn': '0 4px 14px 0 rgba(26, 115, 232, 0.35)',
+            'fee': '0 8px 24px -4px rgba(15, 23, 42, 0.06), 0 2px 6px -1px rgba(15, 23, 42, 0.03)'
           }
         }
       }
@@ -2815,16 +2827,62 @@
       `;
     }
 
+    let studentFeesDashboardCleanup = null;
+
     function renderStudentFeesView(school, student) {
-      return `
-        <div class="h-full w-full animate-in">
-          <iframe
-            title="EduSphere Fees & Payments Module"
-            src="/assets/aistudio/fees_1_277a956e.html?adm=${encodeURIComponent(student.adm)}"
-            class="h-full min-h-[500px] w-full border-0 bg-[#E6F5F3]"
-          ></iframe>
-        </div>
-      `;
+      return `<div id="student-fees-dashboard-host" class="h-full min-h-[500px] w-full bg-[#E6F5F3]" data-adm="${escapeHtml(student.adm)}"></div>`;
+    }
+
+    async function mountStudentFeesDashboard(host) {
+      try {
+        const [response, feesModule] = await Promise.all([
+          fetch('/assets/aistudio/fees_1_277a956e.html', { cache: 'no-store' }),
+          import('/assets/aistudio/fees-dashboard.js')
+        ]);
+        if (!response.ok) throw new Error('Fees dashboard template unavailable');
+
+        const source = await response.text();
+        const template = new DOMParser().parseFromString(source, 'text/html');
+        if (!host.isConnected) return;
+
+        const dashboard = document.createElement('div');
+        dashboard.className = template.body.className;
+        Array.from(template.body.children)
+          .filter((element) => element.tagName !== 'SCRIPT')
+          .forEach((element) => dashboard.append(element.cloneNode(true)));
+
+        dashboard.querySelectorAll('[onclick]').forEach((control) => {
+          if (control.getAttribute('onclick') === "closeModal('payment-modal')") {
+            control.removeAttribute('onclick');
+            control.dataset.feeAction = 'close-modal';
+            control.dataset.modalId = 'payment-modal';
+          }
+        });
+
+        template.head.querySelectorAll('link[rel="stylesheet"]').forEach((stylesheet) => {
+          if (!document.querySelector(`link[href="${stylesheet.href}"]`)) {
+            const link = document.createElement('link');
+            link.rel = 'stylesheet';
+            link.href = stylesheet.href;
+            document.head.append(link);
+          }
+        });
+
+        const dashboardStyles = template.head.querySelector('style');
+        if (dashboardStyles && !document.getElementById('fees-dashboard-styles')) {
+          const style = document.createElement('style');
+          style.id = 'fees-dashboard-styles';
+          style.textContent = dashboardStyles.textContent;
+          document.head.append(style);
+        }
+
+        host.replaceChildren(dashboard);
+        studentFeesDashboardCleanup = feesModule.mountFeesDashboard(dashboard, host.dataset.adm || '');
+      } catch (error) {
+        if (host.isConnected) {
+          host.innerHTML = '<p role="alert" class="p-6 text-center text-sm font-semibold text-slate-700">The fees dashboard could not be loaded. Please try again.</p>';
+        }
+      }
     }
 
     function renderStudentProfileView(school, student) {
@@ -4809,7 +4867,13 @@
         html = renderVerifyScreen();
       }
 
+      if (studentFeesDashboardCleanup) {
+        studentFeesDashboardCleanup();
+        studentFeesDashboardCleanup = null;
+      }
       app.innerHTML = html;
+      const feesDashboardHost = document.getElementById('student-fees-dashboard-host');
+      if (feesDashboardHost) mountStudentFeesDashboard(feesDashboardHost);
       refreshLucideIcons();
       if (!fromHistory) syncUrl(state.replaceUrl);
       state.replaceUrl = false;
