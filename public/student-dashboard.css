@@ -1,0 +1,131 @@
+#portal-main-scroll:has(.student-dashboard) {
+  background: #f2f7f8;
+}
+
+.student-dashboard {
+  color: #173b40;
+}
+
+.student-dashboard > section:first-child {
+  border: 0;
+  border-radius: 20px;
+  background: linear-gradient(110deg, #c6f0e8 0%, #a9e4e1 58%, #b5e7e3 100%);
+  box-shadow: 0 5px 18px rgba(23, 85, 91, .1);
+}
+
+.student-dashboard > section:first-child > div {
+  min-height: 158px;
+  padding: 22px 18px 16px;
+  background-image: linear-gradient(90deg, #c6f0e8 0%, rgba(198, 240, 232, .94) 46%, rgba(198, 240, 232, 0) 75%), url('/student-welcome.png');
+  background-size: cover, 185px auto;
+  background-position: center, right -5px top -6px;
+  background-repeat: no-repeat;
+}
+
+.student-dashboard > section:first-child > div > div:first-child {
+  max-width: 66%;
+  position: relative;
+}
+
+.student-dashboard > section:first-child h1 {
+  color: #124c53;
+  font-size: 20px;
+  line-height: 1.25;
+  white-space: normal;
+}
+
+.student-dashboard > section:first-child p {
+  color: #315f64;
+}
+
+.student-dashboard > section:first-child > div > div:last-child {
+  display: none;
+}
+
+.student-dashboard > section:first-child button {
+  background: rgba(255, 255, 255, .66);
+  border-color: rgba(255, 255, 255, .7);
+  color: #174f55;
+}
+
+.student-dashboard > section:first-child button:hover {
+  background: rgba(255, 255, 255, .9);
+}
+
+.student-dashboard > section:not(:first-child) > h2 {
+  color: #457178;
+  letter-spacing: .1em;
+}
+
+.student-dashboard > section:nth-child(2) > div > div {
+  border-radius: 18px;
+  box-shadow: 0 4px 14px rgba(23, 66, 75, .11);
+}
+
+.student-dashboard > section:nth-child(2) > div > div:nth-child(1) {
+  background: linear-gradient(145deg, #fff 0%, #f3fbfa 100%);
+  border: 1px solid #e2f0ef;
+}
+
+.student-dashboard > section:nth-child(2) > div > div:nth-child(1) > div:first-child > div {
+  background: #299b98;
+}
+
+.student-dashboard > section:nth-child(2) > div > div:nth-child(2) {
+  background: linear-gradient(135deg, #e1f6e7, #d0efdf);
+}
+
+.student-dashboard > section:nth-child(2) > div > div:nth-child(2) > div:first-child > div {
+  background: #438d69;
+}
+
+.student-dashboard > section:nth-child(2) > div > div:nth-child(3) {
+  background: linear-gradient(135deg, #197e8b, #176777);
+}
+
+.student-dashboard > section:nth-child(2) > div > div:nth-child(3) h3,
+.student-dashboard > section:nth-child(2) > div > div:nth-child(3) p,
+.student-dashboard > section:nth-child(2) > div > div:nth-child(3) button {
+  color: #fff;
+}
+
+.student-dashboard > section:nth-child(2) > div > div:nth-child(3) > div:first-child > div {
+  background: rgba(255, 255, 255, .2);
+}
+
+.student-dashboard > section:nth-child(2) > div > div:nth-child(4) {
+  background: linear-gradient(135deg, #ffe49a, #ffd46f);
+}
+
+.student-dashboard > section:nth-child(2) > div > div:nth-child(4) > div:first-child > div {
+  background: #a46418;
+}
+
+.student-dashboard > section:nth-child(3) > div > button {
+  border: 0;
+  box-shadow: 0 4px 14px rgba(23, 66, 75, .11);
+}
+
+.student-dashboard > section:nth-child(3) > div > button:first-child {
+  background: linear-gradient(135deg, #387dc1, #2865a5);
+}
+
+.student-dashboard > section:nth-child(3) > div > button:last-child {
+  background: linear-gradient(135deg, #8062ac, #694990);
+}
+
+.student-dashboard > section:nth-child(3) > div > button p {
+  color: #fff;
+}
+
+.student-dashboard > section:nth-child(3) > div > button > div:first-child {
+  background: rgba(255, 255, 255, .2);
+  color: #fff;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .student-dashboard, .student-dashboard * {
+    animation-duration: .01ms !important;
+    transition-duration: .01ms !important;
+  }
+}

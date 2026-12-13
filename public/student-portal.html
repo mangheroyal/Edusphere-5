@@ -1,0 +1,1151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Student Portal — Md. Asrar</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Plus Jakarta Sans & Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Plus Jakarta Sans', 'Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        portalBg: '#F8F9FA',
+                        sageCard: '#E6EFE6',
+                        sageIcon: '#79A854',
+                        blushCard: '#FBE7EA',
+                        blushIcon: '#E84871',
+                        lavenderCard: '#EAE6F7',
+                        lavenderIcon: '#55419D',
+                        skyCard: '#E3F3F8',
+                        skyIcon: '#4EA5BD',
+                    },
+                    boxShadow: {
+                        'soft': '0 2px 12px -2px rgba(16, 24, 40, 0.04), 0 1px 4px -1px rgba(16, 24, 40, 0.02)',
+                        'card': '0 4px 20px -4px rgba(16, 24, 40, 0.05)',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #EEF1F5;
+            font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+        /* Hide scrollbars cleanly while keeping scroll functional */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        @keyframes spinOnce {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        .animate-spin-once {
+            animation: spinOnce 0.55s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        @keyframes fadeInSlide {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .view-transition {
+            animation: fadeInSlide 0.25s ease-out forwards;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex justify-center items-start sm:py-6 text-slate-800 antialiased">
+
+    <main id="login-gate" class="w-full max-w-md mx-auto px-6 py-16 text-center">
+        <img src="/school-logo.png" alt="School crest" class="w-20 h-20 object-contain mx-auto mb-5" />
+        <h1 class="text-xl font-extrabold text-slate-900">Student sign-in required</h1>
+        <p class="mt-2 text-sm leading-6 text-slate-600">Sign in through your school&apos;s existing student portal to view your dashboard.</p>
+        <a href="/portal.html" class="inline-flex mt-6 items-center justify-center rounded-xl bg-indigo-950 px-5 py-3 text-sm font-semibold text-white hover:bg-indigo-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-700 focus-visible:ring-offset-2">Go to student sign in</a>
+    </main>
+
+    <!-- Mobile-First App Shell (Centered on Desktop, Full Viewport on Mobile) -->
+    <div id="app-shell" aria-hidden="true" class="hidden relative w-full max-w-[440px] min-h-screen sm:min-h-[844px] sm:max-h-[880px] bg-portalBg sm:rounded-[36px] sm:shadow-2xl sm:border sm:border-slate-200/80 flex flex-col overflow-hidden">
+
+        <!-- Toast Notification Banner (Replaces alert) -->
+        <div id="toast-banner" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 hidden items-center gap-2.5 bg-slate-900 text-white text-xs font-medium px-4 py-2.5 rounded-full shadow-lg transition-all duration-300">
+            <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400"></i>
+            <span id="toast-message">Updated successfully</span>
+        </div>
+
+        <!-- Slide-Out Navigation Drawer Overlay -->
+        <div id="drawer-backdrop" onclick="toggleDrawer(false)" class="fixed inset-0 bg-slate-900/40 backdrop-blur-[1px] z-40 hidden opacity-0 transition-opacity duration-200"></div>
+
+        <!-- Slide-Out Side Navigation Drawer -->
+        <aside id="side-drawer" class="fixed top-0 left-0 sm:left-auto z-50 h-full w-[280px] bg-white shadow-2xl transform -translate-x-full transition-transform duration-300 ease-out flex flex-col justify-between">
+            <div>
+                <!-- Student Mini Profile Header -->
+                <div class="p-6 bg-gradient-to-br from-slate-900 to-slate-800 text-white">
+                    <div class="flex items-center justify-between mb-4">
+                        <div id="student-avatar-initials" class="w-12 h-12 rounded-2xl bg-white/15 border border-white/20 flex items-center justify-center font-bold text-lg tracking-wide">
+                            MA
+                        </div>
+                        <button onclick="toggleDrawer(false)" class="p-2 rounded-xl hover:bg-white/10 text-slate-300 hover:text-white transition" aria-label="Close Menu">
+                            <i data-lucide="x" class="w-5 h-5"></i>
+                        </button>
+                    </div>
+                    <h2 id="student-name-label" class="font-bold text-base leading-snug">Md. Asrar</h2>
+                    <p id="student-program-label" class="text-xs text-slate-300 mt-0.5">B.Tech Computer Science • Sem 6</p>
+                    <div class="mt-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/10 text-[11px] font-medium text-emerald-300">
+                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                        ID: <span id="student-id-label">2023CSE084</span>
+                    </div>
+                </div>
+
+                <!-- Drawer Navigation Links -->
+                <nav class="p-3 space-y-1">
+                    <button onclick="navigateTo('dashboard'); toggleDrawer(false)" class="drawer-link w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-700 hover:bg-slate-100 transition" data-nav="dashboard">
+                        <i data-lucide="layout-grid" class="w-4 h-4 text-slate-500"></i> Dashboard
+                    </button>
+                    <button onclick="navigateTo('attendance'); toggleDrawer(false)" class="drawer-link w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-700 hover:bg-slate-100 transition" data-nav="attendance">
+                        <i data-lucide="calendar-check" class="w-4 h-4 text-sageIcon"></i> Attendance
+                    </button>
+                    <button onclick="navigateTo('fees'); toggleDrawer(false)" class="drawer-link w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-700 hover:bg-slate-100 transition" data-nav="fees">
+                        <i data-lucide="wallet" class="w-4 h-4 text-blushIcon"></i> Fees & Payments
+                    </button>
+                    <button onclick="navigateTo('results'); toggleDrawer(false)" class="drawer-link w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-700 hover:bg-slate-100 transition" data-nav="results">
+                        <i data-lucide="bar-chart-2" class="w-4 h-4 text-lavenderIcon"></i> Exam Results
+                    </button>
+                    <button onclick="navigateTo('notices'); toggleDrawer(false)" class="drawer-link w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-700 hover:bg-slate-100 transition" data-nav="notices">
+                        <i data-lucide="megaphone" class="w-4 h-4 text-skyIcon"></i> Notices & Circulars
+                    </button>
+                    <button onclick="navigateTo('schedule'); toggleDrawer(false)" class="drawer-link w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-700 hover:bg-slate-100 transition" data-nav="schedule">
+                        <i data-lucide="clock" class="w-4 h-4 text-amber-500"></i> Class Schedule
+                    </button>
+                    <button onclick="navigateTo('profile'); toggleDrawer(false)" class="drawer-link w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-700 hover:bg-slate-100 transition" data-nav="profile">
+                        <i data-lucide="user" class="w-4 h-4 text-indigo-500"></i> Student Profile
+                    </button>
+                </nav>
+            </div>
+
+            <!-- Drawer Footer / Logout -->
+            <div class="p-4 border-t border-slate-100">
+                <button id="student-logout-button" onclick="handleLogout()" class="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 text-sm font-semibold transition">
+                    <i data-lucide="log-out" class="w-4 h-4"></i> Sign Out
+                </button>
+            </div>
+        </aside>
+
+        <!-- Notifications Popover Modal -->
+        <div id="notifications-modal" class="hidden absolute top-16 right-4 left-4 z-30 bg-white rounded-2xl shadow-xl border border-slate-100 p-4 view-transition">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+                <div class="flex items-center gap-2">
+                    <h3 class="font-bold text-sm text-slate-800">Notifications</h3>
+                    <span id="notices-unread-count" class="hidden px-2 py-0.5 text-[10px] font-bold rounded-full bg-rose-100 text-rose-600"></span>
+                </div>
+                <button onclick="toggleNotifications(false)" class="p-1 text-slate-400 hover:text-slate-600 rounded-lg">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+            <div class="divide-y divide-slate-100 max-h-64 overflow-y-auto no-scrollbar">
+                <div onclick="navigateTo('notices'); toggleNotifications(false)" class="py-3 flex gap-3 cursor-pointer hover:bg-slate-50 rounded-xl px-1.5 transition">
+                    <div class="w-8 h-8 rounded-xl bg-skyCard text-skyIcon flex items-center justify-center shrink-0 mt-0.5">
+                        <i data-lucide="file-text" class="w-4 h-4"></i>
+                    </div>
+                    <div>
+                        <p class="text-xs font-semibold text-slate-800">Mid-Semester Exam Timetable Released</p>
+                        <p class="text-[11px] text-slate-500 mt-0.5">Check seating arrangement and hall ticket details.</p>
+                        <span class="text-[10px] text-slate-400 mt-1 block">15 mins ago</span>
+                    </div>
+                </div>
+                <div onclick="navigateTo('attendance'); toggleNotifications(false)" class="py-3 flex gap-3 cursor-pointer hover:bg-slate-50 rounded-xl px-1.5 transition">
+                    <div class="w-8 h-8 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0 mt-0.5">
+                        <i data-lucide="alert-triangle" class="w-4 h-4"></i>
+                    </div>
+                    <div>
+                        <p class="text-xs font-semibold text-slate-800">Attendance Advisory Notice</p>
+                        <p class="text-[11px] text-slate-500 mt-0.5">Current overall attendance is 50.86%. Minimum 75% required.</p>
+                        <span class="text-[10px] text-slate-400 mt-1 block">2 hours ago</span>
+                    </div>
+                </div>
+                <div onclick="navigateTo('results'); toggleNotifications(false)" class="py-3 flex gap-3 cursor-pointer hover:bg-slate-50 rounded-xl px-1.5 transition">
+                    <div class="w-8 h-8 rounded-xl bg-lavenderCard text-lavenderIcon flex items-center justify-center shrink-0 mt-0.5">
+                        <i data-lucide="award" class="w-4 h-4"></i>
+                    </div>
+                    <div>
+                        <p class="text-xs font-semibold text-slate-800">Semester 6 Provisional Grades Published</p>
+                        <p class="text-[11px] text-slate-500 mt-0.5">Your SGPA is 8.5 / 10. View detailed mark sheet.</p>
+                        <span class="text-[10px] text-slate-400 mt-1 block">Yesterday</span>
+                    </div>
+                </div>
+            </div>
+            <button onclick="navigateTo('notices'); toggleNotifications(false)" class="w-full mt-2 py-2 text-center text-xs font-semibold text-indigo-600 hover:bg-indigo-50 rounded-xl transition">
+                View All Announcements
+            </button>
+        </div>
+
+        <!-- Top Header Bar -->
+        <header class="sticky top-0 z-20 bg-white/95 backdrop-blur-md px-5 py-3.5 flex items-center justify-between border-b border-slate-100/80">
+            <!-- Left Hamburger Menu Button -->
+            <button onclick="toggleDrawer(true)" class="p-2 -ml-2 rounded-xl hover:bg-slate-100 active:scale-95 transition text-slate-800" aria-label="Open Navigation Menu">
+                <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+                    <line x1="4" y1="7" x2="20" y2="7"></line>
+                    <line x1="4" y1="12" x2="16" y2="12"></line>
+                    <line x1="4" y1="17" x2="12" y2="17"></line>
+                </svg>
+            </button>
+
+            <!-- Center Institutional Crest / Shield Logo -->
+            <button id="school-home-button" onclick="navigateTo('dashboard')" class="flex items-center justify-center focus:outline-none group" title="Student Portal Home" aria-label="Student Portal Home">
+                <img src="/school-logo.png" alt="School crest" class="w-9 h-9 object-contain transition-transform group-hover:scale-105" />
+            </button>
+            <span id="school-name-context" class="sr-only">Student Portal</span>
+
+            <!-- Right Notification Bell / Badge Icon -->
+            <button onclick="toggleNotifications()" class="relative p-2 -mr-2 rounded-xl hover:bg-slate-100 active:scale-95 transition text-slate-800" aria-label="Notifications">
+                <div class="w-6 h-6 rounded-lg border-2 border-slate-800 flex items-center justify-center">
+                    <i data-lucide="bell" class="w-3.5 h-3.5 stroke-[2.3]"></i>
+                </div>
+                <span class="absolute top-1.5 right-1.5 w-2.5 h-2.5 rounded-full bg-rose-500 ring-2 ring-white"></span>
+            </button>
+        </header>
+
+        <!-- Main Scrollable Viewport Content -->
+        <main id="main-content" class="flex-1 overflow-y-auto no-scrollbar px-4 pt-4 pb-24 space-y-5">
+            <!-- Dynamic Content Rendered by JS -->
+        </main>
+
+        <!-- Fixed Bottom Navigation Bar (5 Clean Icons) -->
+        <nav class="sticky bottom-0 z-20 bg-white/95 backdrop-blur-md border-t border-slate-100 px-3 py-2 flex items-center justify-around">
+            <!-- 1. Home / Dashboard -->
+            <button onclick="navigateTo('dashboard')" data-tab="dashboard" class="bottom-nav-btn group flex flex-col items-center justify-center py-1 px-3 rounded-2xl transition">
+                <div class="nav-icon-wrap relative p-2.5 rounded-2xl bg-indigo-50 text-indigo-950 transition">
+                    <i data-lucide="home" class="w-5 h-5 stroke-[2.2]"></i>
+                    <span class="nav-dot absolute -bottom-1 left-1/2 -translate-x-1/2 w-1.5 h-1.5 rounded-full bg-rose-500"></span>
+                </div>
+            </button>
+
+            <!-- 2. Clipboard / Attendance -->
+            <button onclick="navigateTo('attendance')" data-tab="attendance" class="bottom-nav-btn group flex flex-col items-center justify-center py-1 px-3 rounded-2xl transition">
+                <div class="nav-icon-wrap relative p-2.5 rounded-2xl text-slate-600 hover:bg-slate-100 transition">
+                    <i data-lucide="clipboard-check" class="w-5 h-5 stroke-[2]"></i>
+                </div>
+            </button>
+
+            <!-- 3. Book / Results -->
+            <button onclick="navigateTo('results')" data-tab="results" class="bottom-nav-btn group flex flex-col items-center justify-center py-1 px-3 rounded-2xl transition">
+                <div class="nav-icon-wrap relative p-2.5 rounded-2xl text-slate-600 hover:bg-slate-100 transition">
+                    <i data-lucide="book-open" class="w-5 h-5 stroke-[2]"></i>
+                </div>
+            </button>
+
+            <!-- 4. Chat / Notices -->
+            <button onclick="navigateTo('notices')" data-tab="notices" class="bottom-nav-btn group flex flex-col items-center justify-center py-1 px-3 rounded-2xl transition">
+                <div class="nav-icon-wrap relative p-2.5 rounded-2xl text-slate-600 hover:bg-slate-100 transition">
+                    <i data-lucide="message-circle" class="w-5 h-5 stroke-[2]"></i>
+                </div>
+            </button>
+
+            <!-- 5. Profile -->
+            <button onclick="navigateTo('profile')" data-tab="profile" class="bottom-nav-btn group flex flex-col items-center justify-center py-1 px-3 rounded-2xl transition">
+                <div class="nav-icon-wrap relative p-2.5 rounded-2xl text-slate-600 hover:bg-slate-100 transition">
+                    <i data-lucide="user-circle-2" class="w-5 h-5 stroke-[2]"></i>
+                </div>
+            </button>
+        </nav>
+
+    </div>
+
+    <!-- Application Data & Interactive Logic -->
+    <script>
+        // --- Portal State & Mock Academic Data ---
+        const portalState = {
+            currentView: 'dashboard',
+            student: {
+                name: 'Md. Asrar',
+                initials: 'MA',
+                rollNo: '2023CSE084',
+                program: 'B.Tech — Computer Science & Engineering',
+                semester: 'Semester 6',
+                batch: '2023 - 2027',
+                email: 'md.asrar@university.edu.in',
+                phone: '+91 98765 43210',
+                mentor: 'Dr. R. K. Sharma'
+            },
+            weather: {
+                temp: '28° C',
+                condition: 'Clear Sky (Sunny)',
+                dateText: 'Good Afternoon, Tuesday, 27 October'
+            },
+            attendance: {
+                overall: '50.86%',
+                lastUpdated: 'As on Oct 27, 11:57 AM',
+                subjects: [
+                    { code: 'CS601', name: 'Data Structures & Algorithms', attended: 22, total: 36, percentage: 61.11, faculty: 'Prof. S. Verma', monthly: [{ month: 'September', attended: 6, total: 10 }, { month: 'October', attended: 8, total: 13 }, { month: 'November', attended: 5, total: 8 }, { month: 'December', attended: 3, total: 5 }] },
+                    { code: 'CS602', name: 'Operating Systems', attended: 16, total: 34, percentage: 47.06, faculty: 'Dr. A. Nair', monthly: [{ month: 'September', attended: 4, total: 9 }, { month: 'October', attended: 5, total: 11 }, { month: 'November', attended: 4, total: 8 }, { month: 'December', attended: 3, total: 6 }] },
+                    { code: 'CS603', name: 'Design & Analysis of Algorithms', attended: 19, total: 35, percentage: 54.29, faculty: 'Prof. M. Khan', monthly: [{ month: 'September', attended: 5, total: 9 }, { month: 'October', attended: 6, total: 11 }, { month: 'November', attended: 5, total: 9 }, { month: 'December', attended: 3, total: 6 }] },
+                    { code: 'CS604', name: 'Database Management Systems', attended: 14, total: 35, percentage: 40.00, faculty: 'Dr. P. Kulkarni', monthly: [{ month: 'September', attended: 4, total: 9 }, { month: 'October', attended: 4, total: 11 }, { month: 'November', attended: 3, total: 9 }, { month: 'December', attended: 3, total: 6 }] }
+                ]
+            },
+            fees: {
+                totalDue: 'INR 0.00',
+                lastUpdated: 'As on Oct 23, 19:59 PM',
+                receipts: [
+                    { id: 'REC-2026-8841', title: 'Semester 6 Tuition & Lab Fee', date: '14 Aug 2026', amount: 'INR 62,500.00', status: 'Paid', mode: 'UPI / NetBanking' },
+                    { id: 'REC-2026-4109', title: 'University Examination Fee', date: '02 Sep 2026', amount: 'INR 2,500.00', status: 'Paid', mode: 'Debit Card' },
+                    { id: 'REC-2026-1092', title: 'Semester 5 Tuition Fee', date: '12 Jan 2026', amount: 'INR 62,500.00', status: 'Paid', mode: 'NetBanking' }
+                ]
+            },
+            results: {
+                latestLabel: 'Latest: Sem 6 Results',
+                sgpa: '8.5 / 10',
+                cgpa: '8.34',
+                subjects: [
+                    { code: 'CS601', name: 'Data Structures & Algorithms', credits: 4, grade: 'A+', points: 9 },
+                    { code: 'CS602', name: 'Operating Systems', credits: 4, grade: 'A', points: 8 },
+                    { code: 'CS603', name: 'Design & Analysis of Algorithms', credits: 4, grade: 'A+', points: 9 },
+                    { code: 'CS604', name: 'Database Management Systems', credits: 3, grade: 'A', points: 8 },
+                    { code: 'CS605', name: 'Computer Networks Lab', credits: 2, grade: 'O', points: 10 }
+                ]
+            },
+            notices: {
+                countLabel: '3 New Announcements',
+                updatedLabel: 'Updated: 15 mins ago',
+                items: [
+                    {
+                        id: 1,
+                        category: 'Academics',
+                        title: 'Mid-Semester Examination Schedule — Sem 6',
+                        date: 'Oct 27, 2026 • 11:40 AM',
+                        isNew: true,
+                        body: 'All B.Tech Semester 6 students are hereby informed that Mid-Semester examinations will commence from November 9, 2026. Hall tickets can be downloaded from the Exam Cell portal.'
+                    },
+                    {
+                        id: 2,
+                        category: 'Administration',
+                        title: 'Minimum 75% Attendance Compliance Circular',
+                        date: 'Oct 26, 2026 • 04:15 PM',
+                        isNew: true,
+                        body: 'Students having attendance below 75% are advised to attend all remaining lectures and remedial sessions regularly to avoid debarment from end-semester examinations.'
+                    },
+                    {
+                        id: 3,
+                        category: 'Events',
+                        title: 'Annual Tech Symposium "InnovateX 2026" Registrations',
+                        date: 'Oct 25, 2026 • 10:00 AM',
+                        isNew: true,
+                        body: 'Registrations are now open for Hackathon, CodeSprint, and Robotics workshops. Winners receive cash prizes and internship opportunities.'
+                    },
+                    {
+                        id: 4,
+                        category: 'Library',
+                        title: 'Extended Central Library Hours During Exam Month',
+                        date: 'Oct 20, 2026 • 02:30 PM',
+                        isNew: false,
+                        body: 'The Central Library reading hall will remain open from 8:00 AM to 11:00 PM on all working days starting November 1.'
+                    }
+                ]
+            },
+            schedule: [
+                { time: '09:30 AM - 10:30 AM', subject: 'Data Structures & Algorithms', code: 'CS601', room: 'Block B - 302', status: 'Completed' },
+                { time: '10:45 AM - 11:45 AM', subject: 'Operating Systems', code: 'CS602', room: 'Block B - 304', status: 'Completed' },
+                { time: '01:30 PM - 02:30 PM', subject: 'Database Management Systems', code: 'CS604', room: 'Lab 2 - Ground Floor', status: 'Ongoing' },
+                { time: '02:45 PM - 03:45 PM', subject: 'Design & Analysis of Algorithms', code: 'CS603', room: 'Block A - 105', status: 'Upcoming' }
+            ]
+        };
+
+        // --- Helper: Show Non-Blocking Toast Notification ---
+        function showToast(message) {
+            const toast = document.getElementById('toast-banner');
+            const toastMsg = document.getElementById('toast-message');
+            toastMsg.textContent = message;
+            toast.classList.remove('hidden');
+            toast.classList.add('flex');
+            clearTimeout(window._toastTimer);
+            window._toastTimer = setTimeout(() => {
+                toast.classList.add('hidden');
+                toast.classList.remove('flex');
+            }, 2400);
+        }
+
+        // --- Helper: Current Formatted Time ---
+        function getCurrentTimeLabel() {
+            const now = new Date();
+            let hours = now.getHours();
+            const minutes = String(now.getMinutes()).padStart(2, '0');
+            const ampm = hours >= 12 ? 'PM' : 'AM';
+            hours = hours % 12 || 12;
+            return `As on Oct 27, ${hours}:${minutes} ${ampm}`;
+        }
+
+        // --- Refresh Card Data Animation & Timestamp Update ---
+        function refreshCard(event, type) {
+            event.stopPropagation();
+            const btn = event.currentTarget;
+            const icon = btn.querySelector('svg');
+            if (icon) {
+                icon.classList.remove('animate-spin-once');
+                void icon.offsetWidth; // trigger reflow
+                icon.classList.add('animate-spin-once');
+            }
+
+            const nowLabel = getCurrentTimeLabel();
+            if (type === 'attendance') {
+                portalState.attendance.lastUpdated = nowLabel;
+                showToast('Attendance synced with server');
+            } else if (type === 'fees') {
+                portalState.fees.lastUpdated = nowLabel;
+                showToast('Fee ledger is up to date');
+            } else if (type === 'results') {
+                showToast('Results verified with Exam Cell');
+            } else if (type === 'notices') {
+                portalState.notices.updatedLabel = 'Updated: Just now';
+                showToast('Checked for new circulars');
+            }
+            renderCurrentView();
+        }
+
+        // --- Toggle Slide-Out Side Drawer ---
+        function toggleDrawer(open) {
+            const drawer = document.getElementById('side-drawer');
+            const backdrop = document.getElementById('drawer-backdrop');
+            if (open) {
+                backdrop.classList.remove('hidden');
+                requestAnimationFrame(() => {
+                    backdrop.classList.remove('opacity-0');
+                    drawer.classList.remove('-translate-x-full');
+                });
+            } else {
+                backdrop.classList.add('opacity-0');
+                drawer.classList.add('-translate-x-full');
+                setTimeout(() => {
+                    backdrop.classList.add('hidden');
+                }, 250);
+            }
+        }
+
+        // --- Toggle Notifications Popover ---
+        function toggleNotifications(forceState) {
+            const modal = document.getElementById('notifications-modal');
+            const shouldOpen = typeof forceState === 'boolean' ? forceState : modal.classList.contains('hidden');
+            if (shouldOpen) {
+                modal.classList.remove('hidden');
+            } else {
+                modal.classList.add('hidden');
+            }
+        }
+
+        // --- Logout Handler ---
+        function handleLogout() {
+            toggleDrawer(false);
+            window.parent.postMessage({ type: 'portal:logout' }, window.location.origin);
+        }
+
+        // --- Navigation Controller ---
+        function navigateTo(view) {
+            portalState.currentView = view;
+            updateActiveNavigation(view);
+            renderCurrentView();
+            document.getElementById('main-content').scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function updateActiveNavigation(view) {
+            // Update Bottom Navigation Bar styling
+            const tabButtons = document.querySelectorAll('.bottom-nav-btn');
+            tabButtons.forEach(btn => {
+                const tab = btn.getAttribute('data-tab');
+                const wrap = btn.querySelector('.nav-icon-wrap');
+                const existingDot = wrap.querySelector('.nav-dot');
+                if (existingDot) existingDot.remove();
+
+                if (tab === view || (view === 'fees' && tab === 'dashboard') || (view === 'schedule' && tab === 'dashboard')) {
+                    wrap.className = 'nav-icon-wrap relative p-2.5 rounded-2xl bg-indigo-50 text-indigo-950 transition';
+                    const unreadNotices = portalState.notices.items.some(item => item.isNew);
+                    if (tab !== 'notices' || unreadNotices) {
+                        const dot = document.createElement('span');
+                        dot.className = `nav-dot absolute -bottom-1 left-1/2 -translate-x-1/2 w-1.5 h-1.5 rounded-full ${tab === 'notices' ? 'bg-rose-500' : 'bg-indigo-500'}`;
+                        wrap.appendChild(dot);
+                    }
+                } else {
+                    wrap.className = 'nav-icon-wrap relative p-2.5 rounded-2xl text-slate-600 hover:bg-slate-100 transition';
+                }
+            });
+
+            // Update Side Drawer active item
+            const drawerLinks = document.querySelectorAll('.drawer-link');
+            drawerLinks.forEach(link => {
+                if (link.getAttribute('data-nav') === view) {
+                    link.classList.add('bg-indigo-50', 'text-indigo-700', 'font-semibold');
+                } else {
+                    link.classList.remove('bg-indigo-50', 'text-indigo-700', 'font-semibold');
+                }
+            });
+        }
+
+        // --- View Templates ---
+
+        // 1. Dashboard Overview (Matches Reference UI)
+        function renderDashboard() {
+            const { student, weather, attendance, fees, results, notices } = portalState;
+            return `
+                <div class="space-y-5 view-transition">
+                    <!-- Greeting & Weather/Schedule Card -->
+                    <section class="bg-white rounded-2xl border border-slate-200/75 shadow-soft overflow-hidden">
+                        <div class="p-4 pb-3.5 flex items-start justify-between gap-3">
+                            <div>
+                                <h1 class="text-[17px] font-bold text-slate-900 tracking-tight">Hi ${escapeHtml(student.name)},</h1>
+                                <p class="text-xs text-slate-500 font-medium mt-1 leading-relaxed">
+                                    Good Afternoon, Tuesday, 27<br>October
+                                </p>
+                            </div>
+                            <!-- Right-aligned Weather Widget -->
+                            <div class="text-right shrink-0">
+                                <div class="flex items-center justify-end gap-1.5">
+                                    <!-- Sun + Cloud SVG -->
+                                    <svg class="w-6 h-6" viewBox="0 0 32 32" fill="none">
+                                        <circle cx="13" cy="13" r="5.5" fill="#FBBF24"/>
+                                        <path d="M19.5 23.5H11C8.79086 23.5 7 21.7091 7 19.5C7 17.4563 8.53264 15.7706 10.5122 15.5293C11.2414 13.2043 13.4139 11.5 15.98 11.5C19.1556 11.5 21.73 14.0744 21.73 17.25C21.73 17.4342 21.7213 17.6164 21.7044 17.7962C23.0282 18.2348 24 19.4836 24 20.95C24 22.3583 22.8583 23.5 21.45 23.5H19.5Z" fill="#E2E8F0" stroke="#CBD5E1" stroke-width="0.8"/>
+                                    </svg>
+                                    <span class="text-sm font-bold text-slate-800">${weather.temp}</span>
+                                </div>
+                                <p class="text-[11px] text-slate-400 font-medium mt-1">${weather.condition}</p>
+                            </div>
+                        </div>
+                        <!-- Divider & Clickable View Schedule Row -->
+                        <button onclick="navigateTo('schedule')" class="w-full px-4 py-3 border-t border-slate-100 flex items-center justify-between text-left hover:bg-slate-50/80 active:bg-slate-100/70 transition group">
+                            <span class="text-[13px] font-bold text-slate-800">View Schedule</span>
+                            <i data-lucide="chevron-right" class="w-4 h-4 text-slate-500 group-hover:translate-x-0.5 transition-transform"></i>
+                        </button>
+                    </section>
+
+                    <!-- ESSENTIALS Section -->
+                    <section>
+                        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3 px-0.5">ESSENTIALS</h2>
+                        <div class="grid grid-cols-2 gap-3.5">
+
+                            <!-- Card 1: Attendance (Sage Green) -->
+                            <div onclick="navigateTo('attendance')" class="cursor-pointer bg-sageCard rounded-[22px] p-4 flex flex-col justify-between min-h-[178px] hover:shadow-card active:scale-[0.98] transition relative">
+                                <div>
+                                    <div class="w-11 h-11 rounded-2xl bg-sageIcon text-white flex items-center justify-center shadow-sm mb-3">
+                                        <i data-lucide="calendar-check-2" class="w-5 h-5"></i>
+                                    </div>
+                                    <h3 class="text-[15px] font-bold text-slate-800">Attendance</h3>
+                                </div>
+                                <div class="mt-4">
+                                    <p class="text-[11px] font-medium text-slate-600">Attendance</p>
+                                    <div class="flex items-end justify-between mt-0.5">
+                                        <span class="text-base font-extrabold text-slate-900 tracking-tight">${attendance.overall}</span>
+                                        <button onclick="refreshCard(event, 'attendance')" class="p-1.5 -mr-1.5 -mb-1 rounded-full hover:bg-black/5 text-slate-700 transition" title="Sync Attendance">
+                                            <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+                                        </button>
+                                    </div>
+                                    <p class="text-[10px] italic text-slate-500 mt-1.5 truncate">${attendance.lastUpdated}</p>
+                                </div>
+                            </div>
+
+                            <!-- Card 2: Fees (Blush Pink) -->
+                            <div onclick="navigateTo('fees')" class="cursor-pointer bg-blushCard rounded-[22px] p-4 flex flex-col justify-between min-h-[178px] hover:shadow-card active:scale-[0.98] transition relative">
+                                <div>
+                                    <div class="w-11 h-11 rounded-2xl bg-blushIcon text-white flex items-center justify-center shadow-sm mb-3">
+                                        <i data-lucide="wallet" class="w-5 h-5"></i>
+                                    </div>
+                                    <h3 class="text-[15px] font-bold text-slate-800">Fees</h3>
+                                </div>
+                                <div class="mt-4">
+                                    <p class="text-[11px] font-medium text-slate-600">Total Due</p>
+                                    <div class="flex items-end justify-between mt-0.5">
+                                        <span class="text-base font-extrabold text-slate-900 tracking-tight">${fees.totalDue}</span>
+                                        <button onclick="refreshCard(event, 'fees')" class="p-1.5 -mr-1.5 -mb-1 rounded-full hover:bg-black/5 text-slate-700 transition" title="Sync Fees">
+                                            <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+                                        </button>
+                                    </div>
+                                    <p class="text-[10px] italic text-slate-500 mt-1.5 truncate">${fees.lastUpdated}</p>
+                                </div>
+                            </div>
+
+                            <!-- Card 3: Results (Soft Lavender) -->
+                            <div onclick="navigateTo('results')" class="cursor-pointer bg-lavenderCard rounded-[22px] p-4 flex flex-col justify-between min-h-[172px] hover:shadow-card active:scale-[0.98] transition relative">
+                                <div class="flex items-start justify-between">
+                                    <div class="w-11 h-11 rounded-2xl bg-lavenderIcon text-white flex items-center justify-center shadow-sm">
+                                        <i data-lucide="bar-chart-3" class="w-5 h-5"></i>
+                                    </div>
+                                </div>
+                                <div class="mt-3">
+                                    <div class="flex items-center justify-between">
+                                        <h3 class="text-[15px] font-bold text-slate-800">Results</h3>
+                                        <button onclick="refreshCard(event, 'results')" class="p-1.5 -mr-1.5 rounded-full hover:bg-black/5 text-slate-700 transition" title="Refresh Results">
+                                            <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+                                        </button>
+                                    </div>
+                                    <p class="text-[11px] font-medium text-slate-600 mt-1">${results.latestLabel}</p>
+                                    <p class="text-sm font-extrabold text-slate-900 mt-0.5">SGPA ${results.sgpa}</p>
+                                </div>
+                            </div>
+
+                            <!-- Card 4: Notices (Soft Sky Blue) -->
+                            <div onclick="navigateTo('notices')" class="cursor-pointer bg-skyCard rounded-[22px] p-4 flex flex-col justify-between min-h-[172px] hover:shadow-card active:scale-[0.98] transition relative">
+                                <div class="flex items-start justify-between">
+                                    <div class="w-11 h-11 rounded-2xl bg-skyIcon text-white flex items-center justify-center shadow-sm">
+                                        <i data-lucide="megaphone" class="w-5 h-5"></i>
+                                    </div>
+                                </div>
+                                <div class="mt-3">
+                                    <div class="flex items-center justify-between">
+                                        <h3 class="text-[15px] font-bold text-slate-800">Notices</h3>
+                                        <button onclick="refreshCard(event, 'notices')" class="p-1.5 -mr-1.5 rounded-full hover:bg-black/5 text-slate-700 transition" title="Refresh Notices">
+                                            <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+                                        </button>
+                                    </div>
+                                    <p class="text-[11px] font-medium text-slate-600 mt-1">${notices.countLabel}</p>
+                                    <p class="text-[10px] italic text-slate-500 mt-1">${notices.updatedLabel}</p>
+                                </div>
+                            </div>
+
+                        </div>
+                    </section>
+
+                    <!-- TOOLS Section -->
+                    <section>
+                        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3 px-0.5">TOOLS</h2>
+                        <div class="grid grid-cols-2 gap-3.5">
+                            <!-- Academic Calendar Tool -->
+                            <button onclick="navigateTo('schedule')" class="bg-white rounded-2xl p-4 border border-slate-200/70 shadow-soft flex items-center gap-3 hover:border-indigo-200 active:scale-[0.98] transition text-left">
+                                <div class="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+                                    <i data-lucide="calendar-days" class="w-5 h-5"></i>
+                                </div>
+                                <div>
+                                    <p class="text-xs font-bold text-slate-800">Academic Calendar</p>
+                                    <p class="text-[10px] text-slate-400 mt-0.5">Events & Holidays</p>
+                                </div>
+                            </button>
+
+                            <!-- Digital ID & Library Tool -->
+                            <button onclick="navigateTo('profile')" class="bg-white rounded-2xl p-4 border border-slate-200/70 shadow-soft flex items-center gap-3 hover:border-rose-200 active:scale-[0.98] transition text-left">
+                                <div class="w-10 h-10 rounded-xl bg-rose-50 text-rose-500 flex items-center justify-center shrink-0">
+                                    <i data-lucide="id-card" class="w-5 h-5"></i>
+                                </div>
+                                <div>
+                                    <p class="text-xs font-bold text-slate-800">Digital ID & Library</p>
+                                    <p class="text-[10px] text-slate-400 mt-0.5">2 Books Issued</p>
+                                </div>
+                            </button>
+                        </div>
+                    </section>
+                </div>
+            `;
+        }
+
+        function todayISO() {
+            const now = new Date();
+            return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+        }
+
+        function attendanceStatus(lecture) {
+            const record = portalState.attendance.records.find(item => item.lectureId === lecture.id);
+            if (record) return record.status;
+            const today = todayISO();
+            if (lecture.date < today) return 'absent';
+            if (lecture.date > today) return 'scheduled';
+            const now = new Date();
+            const currentTime = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+            if (currentTime >= lecture.endTime) return 'absent';
+            if (currentTime >= lecture.startTime && currentTime < lecture.endTime) return 'in progress';
+            return 'scheduled';
+        }
+
+        function shiftCalendarMonth(offset) {
+            const current = portalState.calendarMonth || todayISO().slice(0, 7);
+            const [year, month] = current.split('-').map(Number);
+            const date = new Date(year, month - 1 + offset, 1);
+            portalState.calendarMonth = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+            renderCurrentView();
+        }
+
+        function selectAttendanceDate(date) {
+            portalState.selectedCalendarDate = date;
+            renderCurrentView();
+        }
+
+        // 2. Detailed Attendance View
+        function renderAttendanceView() {
+            const { attendance } = portalState;
+            const held = attendance.subjects.reduce((sum, subject) => sum + subject.total, 0);
+            const attended = attendance.subjects.reduce((sum, subject) => sum + subject.attended, 0);
+            return `
+                <div class="space-y-4 view-transition">
+                    <div class="flex items-center justify-between">
+                        <button onclick="navigateTo('dashboard')" class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200/70 bg-white px-3 py-2 text-xs font-semibold text-slate-600 shadow-soft"><i data-lucide="arrow-left" class="h-3.5 w-3.5"></i> Back to Dashboard</button>
+                        <span class="text-[11px] text-slate-400">Updated ${escapeHtml(attendance.lastUpdated)}</span>
+                    </div>
+                    <div class="flex items-center justify-between rounded-3xl bg-sageCard p-5">
+                        <div><span class="text-xs font-bold uppercase tracking-wider text-sageIcon">Overall Attendance</span><h1 class="mt-1 text-3xl font-extrabold text-slate-900">${attendance.overall}</h1><p class="mt-1 text-xs text-slate-600">${attended} of ${held} lectures attended</p></div>
+                        <div class="flex h-14 w-14 items-center justify-center rounded-2xl bg-sageIcon text-white shadow"><i data-lucide="calendar-check-2" class="h-7 w-7"></i></div>
+                    </div>
+                    <div class="space-y-3"><h2 class="px-1 text-xs font-bold uppercase tracking-wider text-slate-500">Subject-wise attendance · select a subject to open its calendar</h2>
+                        ${attendance.subjects.length ? attendance.subjects.map(subject => {
+                            const barColor = subject.percentage >= 75 ? 'bg-emerald-500' : subject.percentage >= 50 ? 'bg-amber-500' : 'bg-rose-500';
+                            return `<button type="button" onclick="openSubjectAttendance('${escapeHtml(subject.code)}')" class="w-full rounded-2xl border border-slate-200/70 bg-white p-4 text-left shadow-soft transition hover:border-indigo-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"><div class="flex items-start justify-between gap-3"><div><h3 class="text-sm font-bold text-slate-800">${escapeHtml(subject.name)}</h3><p class="mt-1 text-xs text-slate-500">${subject.attended} attended · ${subject.total} held</p></div><span class="text-sm font-extrabold text-slate-900">${subject.percentage.toFixed(1)}%</span></div><div class="mt-3 h-2 overflow-hidden rounded-full bg-slate-100"><div class="h-full ${barColor}" style="width:${subject.percentage}%"></div></div><span class="mt-3 inline-flex items-center gap-1 text-[11px] font-bold text-indigo-600">Open attendance calendar <i data-lucide="arrow-right" class="h-3 w-3"></i></span></button>`;
+                        }).join('') : '<p class="rounded-2xl border border-slate-200 bg-white p-5 text-sm text-slate-500">No lectures have been added for your class yet.</p>'}
+                    </div>
+                    <p class="flex items-center gap-3 px-1 text-[11px] text-slate-500"><span class="h-2.5 w-2.5 rounded-full bg-emerald-500"></span> Present <span class="ml-2 h-2.5 w-2.5 rounded-full bg-rose-500"></span> Absent / missed</p>
+                </div>`;
+        }
+
+        function openSubjectAttendance(code) {
+            portalState.selectedAttendanceSubject = code;
+            portalState.selectedCalendarDate = portalState.selectedCalendarDate || todayISO();
+            portalState.calendarMonth = portalState.selectedCalendarDate.slice(0, 7);
+            portalState.currentView = 'subject-attendance';
+            renderCurrentView();
+        }
+
+        function renderSubjectAttendanceView() {
+            const subject = portalState.attendance.subjects.find(item => item.code === portalState.selectedAttendanceSubject);
+            if (!subject) return renderAttendanceView();
+            const monthValue = portalState.calendarMonth || todayISO().slice(0, 7);
+            const [year, month] = monthValue.split('-').map(Number);
+            const firstWeekday = new Date(year, month - 1, 1).getDay();
+            const daysInMonth = new Date(year, month, 0).getDate();
+            const selectedDate = portalState.selectedCalendarDate || todayISO();
+            const getDayLectures = date => portalState.attendance.lectures.filter(item => item.subject === subject.name && item.date === date);
+            const cells = Array.from({ length: firstWeekday }, () => '<span></span>');
+            for (let day = 1; day <= daysInMonth; day += 1) {
+                const date = `${monthValue}-${String(day).padStart(2, '0')}`;
+                const dayLectures = getDayLectures(date);
+                const statuses = dayLectures.map(attendanceStatus);
+                const isAbsent = statuses.includes('absent');
+                const isPresent = statuses.includes('present');
+                const isSelected = date === selectedDate;
+                const marker = isAbsent ? 'bg-rose-500' : isPresent ? 'bg-emerald-500' : '';
+                cells.push(`<button type="button" onclick="selectAttendanceDate('${date}')" aria-label="${date}${statuses.length ? `, ${statuses.join(', ')}` : ''}" aria-pressed="${isSelected}" class="flex min-h-11 flex-col items-center justify-center gap-1 rounded-xl text-xs font-semibold ${isSelected ? 'bg-indigo-950 text-white' : 'text-slate-700 hover:bg-indigo-50'}">${day}${marker ? `<span class="h-1.5 w-1.5 rounded-full ${isSelected ? 'bg-white' : marker}"></span>` : '<span class="h-1.5 w-1.5"></span>'}</button>`);
+            }
+            const selectedLectures = getDayLectures(selectedDate);
+            const monthLabel = new Date(year, month - 1, 1).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+            return `<div class="space-y-4 view-transition"><button onclick="navigateTo('attendance')" class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200/70 bg-white px-3 py-2 text-xs font-semibold text-slate-600 shadow-soft"><i data-lucide="arrow-left" class="h-3.5 w-3.5"></i> All subjects</button>
+                <section class="rounded-3xl bg-indigo-950 p-5 text-white"><span class="text-xs font-bold uppercase tracking-wider text-indigo-200">Subject attendance calendar</span><h1 class="mt-2 text-xl font-extrabold">${escapeHtml(subject.name)}</h1><div class="mt-4 flex items-end justify-between"><div><p class="text-xs text-indigo-200">Attendance</p><p class="mt-1 text-3xl font-extrabold">${subject.percentage.toFixed(1)}%</p></div><p class="text-xs text-indigo-200">${subject.attended} / ${subject.total} lectures</p></div></section>
+                <section class="rounded-2xl border border-slate-200/70 bg-white p-4 shadow-soft"><div class="mb-4 flex items-center justify-between"><button onclick="shiftCalendarMonth(-1)" aria-label="Previous month" class="rounded-lg border border-slate-200 px-3 py-2 text-sm">‹</button><h2 class="text-sm font-bold text-slate-800">${monthLabel}</h2><button onclick="shiftCalendarMonth(1)" aria-label="Next month" class="rounded-lg border border-slate-200 px-3 py-2 text-sm">›</button></div><div class="mb-2 grid grid-cols-7 text-center text-[10px] font-bold uppercase text-slate-400">${['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(day => `<span>${day}</span>`).join('')}</div><div class="grid grid-cols-7 gap-1">${cells.join('')}</div><div class="mt-4 flex gap-4 border-t border-slate-100 pt-3 text-[10px] text-slate-500"><span class="flex items-center gap-1.5"><i class="h-2 w-2 rounded-full bg-emerald-500"></i> Attended</span><span class="flex items-center gap-1.5"><i class="h-2 w-2 rounded-full bg-rose-500"></i> Missed / absent</span></div></section>
+                <section class="space-y-2"><h2 class="px-1 text-xs font-bold uppercase tracking-wider text-slate-500">${new Date(`${selectedDate}T12:00:00`).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}</h2>${selectedLectures.length ? selectedLectures.map(lecture => { const status = attendanceStatus(lecture); const palette = status === 'present' ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : status === 'absent' ? 'border-rose-200 bg-rose-50 text-rose-800' : status === 'in progress' ? 'border-indigo-200 bg-indigo-50 text-indigo-800' : 'border-slate-200 bg-white text-slate-700'; return `<article class="rounded-2xl border p-4 ${palette}"><div class="flex items-center justify-between gap-3"><div><h3 class="text-sm font-bold">${escapeHtml(lecture.subject)}</h3><p class="mt-1 text-xs">${escapeHtml(lecture.startTime)}–${escapeHtml(lecture.endTime)} · ${escapeHtml(lecture.teacherName || 'Faculty')}</p></div><span class="rounded-full bg-white/80 px-2.5 py-1 text-[10px] font-bold capitalize">${escapeHtml(status)}</span></div></article>`; }).join('') : '<p class="rounded-2xl border border-dashed border-slate-200 bg-white p-4 text-sm text-slate-500">No lecture scheduled for this date.</p>'}</section></div>`;
+        }
+
+        // 3. Detailed Fees View
+        function renderFeesView() {
+            const { fees } = portalState;
+            return `
+                <div class="space-y-4 view-transition">
+                    <div class="flex items-center justify-between">
+                        <button onclick="navigateTo('dashboard')" class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900 bg-white px-3 py-2 rounded-xl border border-slate-200/70 shadow-soft">
+                            <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i> Back to Dashboard
+                        </button>
+                        <span class="text-[11px] text-slate-400 italic">${fees.lastUpdated}</span>
+                    </div>
+
+                    <!-- Fee Status Banner -->
+                    <div class="bg-blushCard rounded-3xl p-5 flex items-center justify-between">
+                        <div>
+                            <span class="text-xs font-bold uppercase tracking-wider text-blushIcon">Pending Balance</span>
+                            <h1 class="text-3xl font-extrabold text-slate-900 mt-1">${fees.totalDue}</h1>
+                            <div class="inline-flex items-center gap-1.5 mt-2 px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[11px] font-bold">
+                                <i data-lucide="check-circle" class="w-3 h-3"></i> No Dues Pending
+                            </div>
+                        </div>
+                        <div class="w-14 h-14 rounded-2xl bg-blushIcon text-white flex items-center justify-center shadow">
+                            <i data-lucide="wallet" class="w-7 h-7"></i>
+                        </div>
+                    </div>
+
+                    <!-- Payment History -->
+                    <div class="space-y-3">
+                        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500 px-1">Payment Receipts & History</h2>
+                        ${fees.receipts.map(rec => `
+                            <div class="bg-white rounded-2xl p-4 border border-slate-200/70 shadow-soft">
+                                <div class="flex items-start justify-between">
+                                    <div>
+                                        <span class="text-[10px] font-bold text-slate-400">${rec.id}</span>
+                                        <h3 class="text-sm font-bold text-slate-800 mt-0.5">${rec.title}</h3>
+                                        <p class="text-[11px] text-slate-500 mt-1">${rec.date} • ${rec.mode}</p>
+                                    </div>
+                                    <span class="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-600 text-[11px] font-bold">${rec.status}</span>
+                                </div>
+                                <div class="mt-3 pt-3 border-t border-slate-100 flex items-center justify-between">
+                                    <span class="text-sm font-extrabold text-slate-900">${rec.amount}</span>
+                                    <button onclick="showToast('Downloading ${rec.id}.pdf...')" class="inline-flex items-center gap-1.5 text-xs font-semibold text-blushIcon hover:underline">
+                                        <i data-lucide="download" class="w-3.5 h-3.5"></i> Download Receipt
+                                    </button>
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+            `;
+        }
+
+        // 4. Detailed Results View
+        function renderResultsView() {
+            const { results } = portalState;
+            if (Array.isArray(results.records)) {
+                const groups = new Map();
+                results.records.forEach(record => {
+                    const key = `${record.assessment}|${record.title}|${record.date}`;
+                    if (!groups.has(key)) groups.set(key, []);
+                    groups.get(key).push(record);
+                });
+                const assessments = [...groups.values()];
+                return `<div class="space-y-4 view-transition"><div class="flex items-center justify-between"><button onclick="navigateTo('dashboard')" class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200/70 bg-white px-3 py-2 text-xs font-semibold text-slate-600 shadow-soft"><i data-lucide="arrow-left" class="h-3.5 w-3.5"></i> Back to Dashboard</button><span class="text-[11px] text-slate-400">${assessments.length} assessments</span></div><section class="rounded-3xl bg-lavenderCard p-5"><span class="text-xs font-bold uppercase tracking-wider text-lavenderIcon">Academic results</span><h1 class="mt-1 text-2xl font-extrabold text-slate-900">Your assessments</h1><p class="mt-1 text-xs text-slate-600">Open any test to see subject-wise marks.</p></section><div class="space-y-3">${assessments.length ? assessments.map(rows => { const first = rows[0]; const totalMarks = rows.reduce((sum, row) => sum + Number(row.marks || 0), 0); const maxMarks = rows.reduce((sum, row) => sum + Number(row.outOf || 0), 0); return `<details class="overflow-hidden rounded-2xl border border-slate-200/70 bg-white shadow-soft"><summary class="flex cursor-pointer list-none items-center justify-between gap-3 p-4"><span><span class="block text-[10px] font-bold uppercase tracking-wider text-lavenderIcon">${escapeHtml(first.assessment)}</span><span class="mt-1 block text-sm font-bold text-slate-900">${escapeHtml(first.title)}</span><span class="mt-1 block text-[11px] text-slate-500">${escapeHtml(first.date)} · ${rows.length} subject${rows.length === 1 ? '' : 's'}</span></span><span class="shrink-0 text-sm font-extrabold text-slate-800">${totalMarks} / ${maxMarks}</span></summary><div class="divide-y divide-slate-100 border-t border-slate-100">${rows.map(row => `<div class="flex items-center justify-between gap-3 px-4 py-3"><div><h3 class="text-xs font-bold text-slate-800">${escapeHtml(row.subject)}</h3><p class="mt-1 text-[10px] text-slate-500">${escapeHtml(row.teacherName || '')}</p></div><span class="rounded-lg bg-lavenderCard px-3 py-1.5 text-xs font-extrabold text-lavenderIcon">${escapeHtml(row.marks)} / ${escapeHtml(row.outOf)}</span></div>`).join('')}</div></details>`; }).join('') : '<p class="rounded-2xl border border-slate-200 bg-white p-5 text-sm text-slate-500">No assessment marks have been published yet.</p>'}</div></div>`;
+            }
+            return `
+                <div class="space-y-4 view-transition">
+                    <div class="flex items-center justify-between">
+                        <button onclick="navigateTo('dashboard')" class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900 bg-white px-3 py-2 rounded-xl border border-slate-200/70 shadow-soft">
+                            <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i> Back to Dashboard
+                        </button>
+                        <button onclick="showToast('Provisional Grade Card saved')" class="text-xs font-semibold text-lavenderIcon hover:underline">
+                            Export PDF
+                        </button>
+                    </div>
+
+                    <!-- SGPA / CGPA Card -->
+                    <div class="bg-lavenderCard rounded-3xl p-5 flex items-center justify-between">
+                        <div>
+                            <span class="text-xs font-bold uppercase tracking-wider text-lavenderIcon">Semester 6 Performance</span>
+                            <div class="flex items-baseline gap-4 mt-1">
+                                <div>
+                                    <h1 class="text-3xl font-extrabold text-slate-900">8.50</h1>
+                                    <p class="text-[11px] font-semibold text-slate-600">SGPA (Scale 10)</p>
+                                </div>
+                                <div class="h-8 w-[1px] bg-slate-300"></div>
+                                <div>
+                                    <p class="text-xl font-bold text-slate-800">${results.cgpa}</p>
+                                    <p class="text-[11px] font-semibold text-slate-600">Cumulative CGPA</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="w-14 h-14 rounded-2xl bg-lavenderIcon text-white flex items-center justify-center shadow">
+                            <i data-lucide="award" class="w-7 h-7"></i>
+                        </div>
+                    </div>
+
+                    <!-- Subject Grades List -->
+                    <div class="bg-white rounded-2xl border border-slate-200/70 shadow-soft overflow-hidden">
+                        <div class="px-4 py-3 bg-slate-50 border-b border-slate-100 flex justify-between text-[11px] font-bold uppercase text-slate-500">
+                            <span>Course</span>
+                            <span>Credits / Grade</span>
+                        </div>
+                        <div class="divide-y divide-slate-100">
+                            ${results.subjects.map(sub => `
+                                <div class="p-4 flex items-center justify-between gap-3">
+                                    <div>
+                                        <span class="text-[10px] font-bold text-lavenderIcon">${sub.code}</span>
+                                        <h4 class="text-xs font-bold text-slate-800 mt-0.5">${sub.name}</h4>
+                                    </div>
+                                    <div class="flex items-center gap-3 shrink-0">
+                                        <span class="text-xs text-slate-500 font-medium">${sub.credits} Cr</span>
+                                        <span class="w-8 h-8 rounded-xl bg-lavenderCard text-lavenderIcon font-extrabold text-xs flex items-center justify-center">
+                                            ${sub.grade}
+                                        </span>
+                                    </div>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // 5. Detailed Notices Board View
+        function renderNoticesView(filterCategory = 'All') {
+            const { notices } = portalState;
+            const unreadIds = notices.items.filter(item => item.isNew).map(item => item.id).filter(Boolean);
+            if (unreadIds.length) {
+                notices.items.forEach(item => { item.isNew = false; });
+                notices.countLabel = 'All notices read';
+                const unreadBadge = document.getElementById('notices-unread-count');
+                if (unreadBadge) unreadBadge.classList.add('hidden');
+                if (window.parent !== window) window.parent.postMessage({ type: 'portal:notices-read' }, window.location.origin);
+                updateActiveNavigation('notices');
+            }
+            const filtered = filterCategory === 'All'
+                ? notices.items
+                : notices.items.filter(n => n.category === filterCategory);
+
+            const categories = ['All', 'Academics', 'Administration', 'Events', 'Library'];
+
+            return `
+                <div class="space-y-4 view-transition">
+                    <div class="flex items-center justify-between">
+                        <button onclick="navigateTo('dashboard')" class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900 bg-white px-3 py-2 rounded-xl border border-slate-200/70 shadow-soft">
+                            <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i> Back to Dashboard
+                        </button>
+                                    <span class="text-[11px] text-slate-400 italic">${escapeHtml(notices.updatedLabel)}</span>
+                    </div>
+
+                    <!-- Header Banner -->
+                    <div class="bg-skyCard rounded-3xl p-5 flex items-center justify-between">
+                        <div>
+                            <span class="text-xs font-bold uppercase tracking-wider text-skyIcon">Campus Circulars</span>
+                            <h1 class="text-2xl font-extrabold text-slate-900 mt-1">Notices Board</h1>
+                            <p class="text-xs text-slate-600 mt-1">${escapeHtml(notices.countLabel)}</p>
+                        </div>
+                        <div class="w-14 h-14 rounded-2xl bg-skyIcon text-white flex items-center justify-center shadow">
+                            <i data-lucide="megaphone" class="w-7 h-7"></i>
+                        </div>
+                    </div>
+
+                    <!-- Category Filter Pills -->
+                    <div class="flex gap-2 overflow-x-auto no-scrollbar pb-1">
+                        ${categories.map(cat => `
+                            <button onclick="filterNotices('${cat}')" class="px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition ${filterCategory === cat ? 'bg-slate-900 text-white' : 'bg-white text-slate-600 border border-slate-200/80 hover:bg-slate-50'}">
+                                ${cat}
+                            </button>
+                        `).join('')}
+                    </div>
+
+                    <!-- Circulars List -->
+                    <div class="space-y-3">
+                        ${filtered.length === 0 ? '<div class="rounded-2xl border border-slate-200 bg-white p-6 text-center text-sm text-slate-500">No school notices have been shared with students yet.</div>' : filtered.map(item => `
+                            <article class="bg-white rounded-2xl p-4 border border-slate-200/70 shadow-soft">
+                                <div class="flex items-center justify-between gap-2 mb-2">
+                                    <span class="px-2.5 py-0.5 rounded-full bg-skyCard text-skyIcon text-[10px] font-bold">${escapeHtml(item.category)}</span>
+                                    ${item.isNew ? '<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-600 text-[10px] font-bold">NEW</span>' : ''}
+                                </div>
+                                <h3 class="text-sm font-bold text-slate-800 leading-snug">${escapeHtml(item.title)}</h3>
+                                <p class="text-xs text-slate-600 mt-2 leading-relaxed">${escapeHtml(item.body)}</p>
+                                ${item.image ? `<img src="${escapeHtml(item.image)}" alt="Photo attached to ${escapeHtml(item.title)}" class="mt-3 max-h-64 w-full rounded-xl border border-slate-100 object-cover" />` : ''}
+                                <div class="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-400">
+                                    <span>${escapeHtml(item.date)}</span>
+                                    <button onclick="showToast('Circular bookmarked')" class="text-skyIcon font-semibold hover:underline">Save</button>
+                                </div>
+                            </article>
+                        `).join('')}
+                    </div>
+                </div>
+            `;
+        }
+
+        function filterNotices(cat) {
+            const main = document.getElementById('main-content');
+            main.innerHTML = renderNoticesView(cat);
+            lucide.createIcons();
+        }
+
+        // 6. Class Schedule View
+        function renderScheduleView() {
+            const today = todayISO();
+            const lessons = (portalState.attendance.lectures || []).filter(lecture => lecture.date >= today);
+            const dateLabel = new Date(`${today}T12:00:00`).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+            return `<div class="space-y-4 view-transition"><div class="flex items-center justify-between"><button onclick="navigateTo('dashboard')" class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200/70 bg-white px-3 py-2 text-xs font-semibold text-slate-600 shadow-soft"><i data-lucide="arrow-left" class="h-3.5 w-3.5"></i> Back to Dashboard</button><span class="text-xs font-bold text-slate-700">${dateLabel}</span></div><section class="rounded-3xl border border-slate-200/70 bg-white p-5 shadow-soft"><h1 class="text-lg font-extrabold text-slate-900">Class Schedule</h1><p class="mt-0.5 text-xs text-slate-500">Live lecture times · statuses update as the day progresses</p><div class="mt-5 space-y-3">${lessons.length ? lessons.map(lecture => { const status = attendanceStatus(lecture); const badgeStyle = status === 'in progress' || status === 'present' ? 'bg-emerald-100 text-emerald-700' : status === 'absent' ? 'bg-rose-100 text-rose-700' : 'bg-indigo-50 text-indigo-600'; return `<article class="rounded-2xl border p-3.5 ${status === 'in progress' ? 'border-emerald-300 bg-emerald-50/30' : 'border-slate-100 bg-slate-50/50'}"><div class="flex items-center justify-between gap-2"><span class="text-[11px] font-bold text-slate-500">${escapeHtml(lecture.date)} · ${escapeHtml(lecture.startTime)}–${escapeHtml(lecture.endTime)}</span><span class="rounded-full px-2 py-0.5 text-[10px] font-bold capitalize ${badgeStyle}">${escapeHtml(status)}</span></div><h3 class="mt-1.5 text-sm font-bold text-slate-800">${escapeHtml(lecture.subject)}</h3><div class="mt-1.5 flex items-center gap-3 text-[11px] text-slate-500"><span>${escapeHtml(lecture.teacherName || 'Faculty')}</span><span>·</span><span>${escapeHtml(lecture.room || 'Room not set')}</span></div></article>`; }).join('') : '<p class="rounded-2xl border border-dashed border-slate-200 p-5 text-sm text-slate-500">No upcoming lectures have been scheduled yet.</p>'}</div></section></div>`;
+        }
+
+        // 7. Student Profile & Digital ID View
+        function renderProfileView() {
+            const { student } = portalState;
+            return `
+                <div class="space-y-4 view-transition">
+                    <div class="flex items-center justify-between">
+                        <button onclick="navigateTo('dashboard')" class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900 bg-white px-3 py-2 rounded-xl border border-slate-200/70 shadow-soft">
+                            <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i> Back to Dashboard
+                        </button>
+                    </div>
+
+                    <!-- Digital Student ID Card -->
+                    <div class="bg-gradient-to-br from-slate-900 via-slate-800 to-indigo-950 text-white rounded-3xl p-5 shadow-lg relative overflow-hidden">
+                        <div class="flex items-center justify-between mb-4">
+                            <span class="text-[10px] font-bold uppercase tracking-widest text-indigo-300">Official Student ID</span>
+                            <span class="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-bold">Active</span>
+                        </div>
+                        <div class="flex items-center gap-4">
+                            <div id="profile-avatar-initials" class="w-16 h-16 overflow-hidden rounded-2xl bg-white/15 border border-white/25 flex items-center justify-center text-xl font-extrabold">
+                                ${student.photo ? `<img src="${escapeHtml(student.photo)}" alt="Photo of ${escapeHtml(student.name)}" class="h-full w-full object-cover" />` : escapeHtml(student.initials)}
+                            </div>
+                            <div>
+                                <h1 class="text-lg font-extrabold">${escapeHtml(student.name)}</h1>
+                                <p class="text-xs text-slate-300 mt-0.5">${escapeHtml(student.program)}</p>
+                                <p class="text-xs font-mono text-indigo-300 mt-1">Roll No: ${escapeHtml(student.rollNo)}</p>
+                            </div>
+                        </div>
+                        <div class="mt-5 pt-4 border-t border-white/10 grid grid-cols-2 gap-2 text-xs">
+                            <div>
+                                <span id="current-level-label" class="text-[10px] text-slate-400 block">Class / Grade</span>
+                                <span class="font-semibold">${escapeHtml(student.semester)}</span>
+                            </div>
+                            <div>
+                                <span id="batch-label" class="text-[10px] text-slate-400 block">Date of Joining</span>
+                                <span class="font-semibold">${escapeHtml(student.batch)}</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Contact & Mentor Details -->
+                    <div class="bg-white rounded-2xl p-4 border border-slate-200/70 shadow-soft space-y-3">
+                        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500">Academic & Contact Info</h2>
+                        <div class="flex justify-between text-xs py-1.5 border-b border-slate-100">
+                            <span class="text-slate-500">School Email</span>
+                            <span class="font-semibold text-slate-800">${escapeHtml(student.email)}</span>
+                        </div>
+                        <div class="flex justify-between text-xs py-1.5 border-b border-slate-100">
+                            <span class="text-slate-500">Mobile Number</span>
+                            <span class="font-semibold text-slate-800">${escapeHtml(student.phone)}</span>
+                        </div>
+                        <div class="flex justify-between text-xs py-1.5">
+                            <span class="text-slate-500">Faculty Advisor</span>
+                            <span class="font-semibold text-slate-800">${escapeHtml(student.mentor)}</span>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // --- Main View Renderer ---
+        function renderCurrentView() {
+            const main = document.getElementById('main-content');
+            switch (portalState.currentView) {
+                case 'attendance':
+                    main.innerHTML = renderAttendanceView();
+                    break;
+                case 'subject-attendance':
+                    main.innerHTML = renderSubjectAttendanceView();
+                    break;
+                case 'fees':
+                    main.innerHTML = renderFeesView();
+                    break;
+                case 'results':
+                    main.innerHTML = renderResultsView();
+                    break;
+                case 'notices':
+                    main.innerHTML = renderNoticesView();
+                    break;
+                case 'schedule':
+                    main.innerHTML = renderScheduleView();
+                    break;
+                case 'profile':
+                    main.innerHTML = renderProfileView();
+                    break;
+                default:
+                    main.innerHTML = renderDashboard();
+            }
+            lucide.createIcons();
+        }
+
+        function escapeHtml(value) {
+            return String(value ?? '').replace(/[&<>"']/g, (character) => ({
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                '"': '&quot;',
+                "'": '&#39;'
+            })[character]);
+        }
+
+        function applyStudentContext(context) {
+            const studentName = String(context.student.name || '').trim().slice(0, 120);
+            const admissionNumber = String(context.student.adm || '').trim().slice(0, 80);
+            const studentClass = String(context.student.studentClass || 'Not provided').trim().slice(0, 120);
+            const dateOfJoining = String(context.student.doj || 'Not provided').trim().slice(0, 80);
+            const schoolName = String(context.school.name || '').trim().slice(0, 180);
+            const schoolId = String(context.school.id || '').trim().slice(0, 80);
+            if (!studentName || !admissionNumber || !schoolName || !schoolId) return;
+
+            const initials = studentName.split(/\s+/).filter(Boolean).map((part) => part[0]).join('').slice(0, 2).toUpperCase();
+            const photo = String(context.student.photo || '').startsWith('data:image/') ? String(context.student.photo) : '';
+            portalState.student = {
+                ...portalState.student,
+                name: studentName,
+                initials,
+                photo,
+                rollNo: admissionNumber,
+                program: studentClass,
+                semester: studentClass,
+                batch: dateOfJoining,
+                email: 'Not provided by school',
+                phone: 'Not provided by school',
+                mentor: 'Contact school administration'
+            };
+            const lectures = Array.isArray(context.lectures) ? context.lectures : [];
+            const records = Array.isArray(context.attendance) ? context.attendance : [];
+            const subjectsByName = new Map();
+            lectures.forEach(lecture => {
+                if (!subjectsByName.has(lecture.subject)) subjectsByName.set(lecture.subject, []);
+                subjectsByName.get(lecture.subject).push(lecture);
+            });
+            const subjects = [...subjectsByName.entries()].map(([name, subjectLectures]) => {
+                const completed = subjectLectures.filter(lecture => ['present', 'absent'].includes(attendanceStatus(lecture)));
+                const attended = completed.filter(lecture => attendanceStatus(lecture) === 'present').length;
+                const total = completed.length;
+                return { code: name, name, faculty: subjectLectures[0]?.teacherName || 'Faculty', attended, total, percentage: total ? (attended / total) * 100 : 0 };
+            });
+            const held = subjects.reduce((sum, subject) => sum + subject.total, 0);
+            const attended = subjects.reduce((sum, subject) => sum + subject.attended, 0);
+            portalState.attendance = {
+                ...portalState.attendance,
+                lectures,
+                records,
+                subjects,
+                overall: `${held ? ((attended / held) * 100).toFixed(1) : '0.0'}%`,
+                lastUpdated: new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+            };
+            const results = Array.isArray(context.results) ? context.results : [];
+            portalState.results.records = results;
+            const notices = Array.isArray(context.notices) ? context.notices : [];
+            portalState.notices.items = notices.map(notice => ({
+                id: notice.id,
+                category: 'School',
+                title: String(notice.title || 'School notice').slice(0, 180),
+                body: String(notice.message || '').slice(0, 4000),
+                date: String(notice.date || '').slice(0, 80),
+                image: String(notice.image || '').startsWith('data:image/') ? notice.image : '',
+                isNew: Boolean(notice.isNew)
+            }));
+            const unreadCount = portalState.notices.items.filter(notice => notice.isNew).length;
+            portalState.notices.countLabel = unreadCount ? `${unreadCount} unread announcement${unreadCount === 1 ? '' : 's'}` : 'All notices read';
+            portalState.notices.updatedLabel = 'Synced from school records';
+            portalState.schedule = lectures.slice().sort((a, b) => `${a.date}${a.startTime}`.localeCompare(`${b.date}${b.startTime}`));
+
+            document.getElementById('student-name-label').textContent = studentName;
+            document.getElementById('student-id-label').textContent = admissionNumber;
+            const miniAvatar = document.getElementById('student-avatar-initials');
+            miniAvatar.innerHTML = photo ? `<img src="${escapeHtml(photo)}" alt="" class="h-full w-full rounded-2xl object-cover" />` : escapeHtml(initials);
+            const unreadBadge = document.getElementById('notices-unread-count');
+            const unreadCount = portalState.notices.items.filter(notice => notice.isNew).length;
+            unreadBadge.textContent = unreadCount ? `${unreadCount} New` : '';
+            unreadBadge.classList.toggle('hidden', unreadCount === 0);
+            const logoutButton = document.getElementById('student-logout-button');
+            if (logoutButton) logoutButton.classList.toggle('hidden', new URLSearchParams(window.location.search).get('preview') === '1');
+            updateActiveNavigation(portalState.currentView);
+            document.getElementById('student-program-label').textContent = studentClass;
+            document.getElementById('school-name-context').textContent = schoolName;
+            document.getElementById('school-home-button').setAttribute('aria-label', `${schoolName} student portal home`);
+            document.title = `${schoolName} Student Portal — ${studentName}`;
+
+            document.getElementById('login-gate').classList.add('hidden');
+            const appShell = document.getElementById('app-shell');
+            appShell.classList.remove('hidden');
+            appShell.setAttribute('aria-hidden', 'false');
+            navigateTo('dashboard');
+        }
+
+        window.addEventListener('message', (event) => {
+            if (event.origin !== window.location.origin || event.source !== window.parent) return;
+            if (event.data?.type !== 'portal:student-context') return;
+            if (!event.data.student || !event.data.school) return;
+            applyStudentContext(event.data);
+        });
+
+        // Initialize Portal on Page Load
+        window.addEventListener('DOMContentLoaded', () => {
+            const isEmbedded = window.parent !== window;
+            document.getElementById('login-gate').classList.toggle('hidden', isEmbedded);
+            navigateTo('dashboard');
+            window.setInterval(() => {
+                if (portalState.currentView === 'schedule' || portalState.currentView === 'subject-attendance') renderCurrentView();
+            }, 60000);
+        });
+    </script>
+</body>
+</html>
