@@ -77,7 +77,7 @@ function fxViewImage(url, allowZoom = true) {
   };
   root.querySelectorAll('[data-photo-zoom]').forEach(button => {
     button.addEventListener('click', () => {
-      zoom = Math.max(1, Math.min(4, zoom + Number(button.dataset.photoZoom)));
+      zoom = Math.max(1, Math.min(2, zoom + Number(button.dataset.photoZoom)));
       applyZoom();
     });
   });
@@ -95,7 +95,7 @@ function fxViewImage(url, allowZoom = true) {
     pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
     const [first, second] = [...pointers.values()];
     if (initialDistance > 0) {
-      zoom = Math.max(1, Math.min(4, initialZoom * Math.hypot(first.x - second.x, first.y - second.y) / initialDistance));
+      zoom = Math.max(1, Math.min(2, initialZoom * Math.hypot(first.x - second.x, first.y - second.y) / initialDistance));
       applyZoom();
     }
     event.preventDefault();
@@ -171,18 +171,6 @@ function esBanner({ title, sub, avatar }) {
     <img class="es-banner__avatar" src="/avatars/${file}.png" alt="" width="220" height="220">
   </section>`;
 }
-function fxMaybeAskGender() {
-  const s = state.session;
-  if (!s || state.screen !== 'portal' || s.inspectedStudentAdm || s.inspectedProfile || !extras.loaded || FX.askedGender) return;
-  if (genderOf(s.role, s.userId)) return;
-  FX.askedGender = true;
-  const noun = s.role === 'student' ? 'student' : s.role;
-  openModal(`<div class="p-6 space-y-4 text-center"><h3 class="text-base font-extrabold text-[color:var(--es-ink)]">Choose your character</h3><p class="text-xs text-[color:var(--es-ink-soft)]">Select your gender so the portal can show the right ${h(noun)} character on your dashboard.</p>
-    <div class="grid grid-cols-2 gap-3">${['male', 'female'].map(g => `<button type="button" onclick="fxSetGender('${g}')" class="es-card p-3 hover:ring-2 ring-[color:var(--es-teal-500)] transition"><img src="/avatars/${AVATARS[s.role === 'student' || AVATARS[s.role] ? s.role : 'student'][g]}.png" alt="" class="w-full h-28 object-contain"><span class="block mt-2 text-xs font-extrabold capitalize">${g}</span></button>`).join('')}</div></div>`);
-}
-async function fxSetGender(gender) {
-  try { await extraAction({ action: 'set-gender', gender }); closeModal(); render(); } catch (error) { showToast(error.message, 'error'); }
-}
 function fxInjectGender(formSelector) {
   const form = document.querySelector(formSelector);
   const submit = form && form.querySelector('button[type="submit"]');
@@ -242,7 +230,6 @@ Object.assign(ROLE_ROUTES.accountant, { 'accountant-van': 'van' });
   n.accountant.drawer[1][1] = 'Class-wise Fees';
   n.accountant.drawer.splice(2, 0, ['accountant-van', 'Van & Transport', 'bus']);
   n.accountant.tabs[1][1] = 'Fees';
-  n.accountant.tabs.push(['accountant-van', 'Transport', 'bus', ['accountant-van']]);
 })();
 
 const _fxRenderServiceSettings = renderServiceSettings;
@@ -1719,6 +1706,6 @@ renderPortalActiveView = function (school) {
 const _fxRender = render;
 render = function (fromHistory) {
   _fxRender(fromHistory);
-  try { fxLockLeaveButtons(); fxMaybeAskGender(); fxShowNotifications(); } catch (error) { /* decorative hooks must never break rendering */ }
+  try { fxLockLeaveButtons(); fxShowNotifications(); } catch (error) { /* decorative hooks must never break rendering */ }
 };
 if (state.screen === 'portal' && !state.booting) loadExtras().then(() => render());
