@@ -124,13 +124,6 @@
           <div class="min-w-0">
             <div class="flex flex-wrap items-center gap-2">
               <h2 id="van-header-title" class="text-base sm:text-lg font-extrabold text-[#0F2E2E]">School Van #12 (Route R-04)</h2>
-              <span class="px-2.5 py-0.5 rounded-full bg-[#DCFCE7] text-[#15803D] text-xs font-bold inline-flex items-center gap-1.5">
-                <span class="w-1.5 h-1.5 rounded-full bg-[#15803D] animate-gps-dot"></span>
-                GPS Live
-              </span>
-              <span id="live-van-clock" class="px-2.5 py-0.5 rounded-full bg-[#E6F7F5] text-[#0F766E] text-xs font-extrabold tabular-nums">
-                --:--:--
-              </span>
             </div>
             <p id="vehicle-telemetry-subtitle" class="text-xs font-medium text-slate-500 mt-1">
               Vehicle No: PB-02-DR-4812 • Speed: 28 km/h
@@ -154,14 +147,6 @@
             <option value="afternoon">Afternoon Drop</option>
           </select>
 
-          <button
-            id="toggle-live-btn"
-            onclick="toggleLiveMovement()"
-            class="px-3.5 py-2 rounded-xl bg-[#E6F7F5] hover:bg-[#CCFBF1] text-[#0D9488] text-xs font-bold transition inline-flex items-center gap-1.5 cursor-pointer"
-          >
-            <span id="live-btn-dot" class="w-2 h-2 rounded-full bg-[#0D9488] animate-gps-dot"></span>
-            <span id="live-btn-label">Real-Time: ON</span>
-          </button>
         </div>
       </div>
 
@@ -339,8 +324,6 @@
     };
 
     let shiftMode = 'auto';
-    let isLiveTracking = true;
-    let frozenDate = null;
 
     function parseHhMmToSec(str) {
       const m = /^(\d{1,2}):(\d{2})$/.exec(String(str || '').trim());
@@ -575,13 +558,9 @@
     }
 
     function updateRealTimeTelemetry() {
-      const now = isLiveTracking ? new Date() : (frozenDate || new Date());
+      const now = new Date();
       const nowSec = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
 
-      const clockEl = document.getElementById('live-van-clock');
-      if (clockEl) {
-        clockEl.textContent = now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-      }
       if (vanState.unassigned) return;
 
       const schedule = buildShiftSchedule(now);
@@ -704,27 +683,6 @@
       shiftMode = mode;
       updateRealTimeTelemetry();
       showToast(`Switched to ${mode === 'auto' ? 'Auto Real-Time Shift' : mode === 'morning' ? 'Morning Pickup Shift' : 'Afternoon Drop Shift'}`);
-    }
-
-    function toggleLiveMovement() {
-      isLiveTracking = !isLiveTracking;
-      frozenDate = isLiveTracking ? null : new Date();
-      const btn = document.getElementById('toggle-live-btn');
-      const label = document.getElementById('live-btn-label');
-      const dot = document.getElementById('live-btn-dot');
-
-      if (isLiveTracking) {
-        label.textContent = 'Real-Time: ON';
-        btn.className = 'px-3.5 py-2 rounded-xl bg-[#E6F7F5] hover:bg-[#CCFBF1] text-[#0D9488] text-xs font-bold transition inline-flex items-center gap-1.5 cursor-pointer';
-        dot.className = 'w-2 h-2 rounded-full bg-[#0D9488] animate-gps-dot';
-        showToast('Synced with real-time GPS clock');
-      } else {
-        label.textContent = 'Real-Time: PAUSED';
-        btn.className = 'px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-bold transition inline-flex items-center gap-1.5 cursor-pointer';
-        dot.className = 'w-2 h-2 rounded-full bg-slate-400';
-        showToast('Real-time GPS tracking paused');
-      }
-      updateRealTimeTelemetry();
     }
 
     let toastTimeout = null;
