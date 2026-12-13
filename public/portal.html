@@ -2332,8 +2332,8 @@
               </header>
 
               <!-- Main Scrollable Viewport -->
-              <main id="portal-main-scroll" class="flex-1 overflow-y-auto no-scrollbar ${['fees', 'ledger', 'van', 'accountant-van', 'principal-fees', 'teacher-fees', 'teacher-van', 'principal-van'].includes(activeView) ? 'px-0' : 'px-4 sm:px-6 lg:px-8'} ${activeView === 'van' ? 'pt-0 pb-0' : 'pt-4 lg:pt-6 pb-24 lg:pb-8'}">
-                <div class="w-full ${['fees', 'ledger', 'van', 'accountant-van', 'principal-fees', 'teacher-fees', 'teacher-van', 'principal-van'].includes(activeView) ? 'h-full max-w-none' : 'max-w-4xl mx-auto'} ${activeView === 'van' ? 'space-y-0' : 'space-y-5'}">
+              <main id="portal-main-scroll" class="flex-1 overflow-y-auto no-scrollbar ${['fees', 'ledger', 'van', 'accountant-van', 'principal-fees', 'teacher-fees', 'teacher-van', 'principal-van'].includes(activeView) ? 'px-0' : 'px-4 sm:px-6 lg:px-8'} ${['fees', 'van'].includes(activeView) ? 'pt-0 pb-0' : 'pt-4 lg:pt-6 pb-24 lg:pb-8'}">
+                <div class="w-full ${['fees', 'ledger', 'van', 'accountant-van', 'principal-fees', 'teacher-fees', 'teacher-van', 'principal-van'].includes(activeView) ? 'h-full max-w-none' : 'max-w-4xl mx-auto'} ${['fees', 'van'].includes(activeView) ? 'space-y-0' : 'space-y-5'}">
                   ${renderSubTabs(isStudentMode, effectiveRole, activeView)}
                   ${renderPortalActiveView(school)}
                 </div>
@@ -2817,22 +2817,11 @@
 
     function renderStudentFeesView(school, student) {
       return `
-        <div class="flex flex-col gap-3 animate-in h-full">
-          <header class="flex items-start justify-between gap-3 shrink-0">
-            <div class="min-w-0">
-              <span class="text-[10px] font-extrabold uppercase tracking-wider text-blushIcon">Student account</span>
-              <h1 class="text-xl font-extrabold text-slate-900 mt-0.5">Fees &amp; Payments</h1>
-              <p class="text-xs text-slate-600 mt-1 truncate">${escapeHtml(student.name)} · ${escapeHtml(student.studentClass || 'Student')}</p>
-            </div>
-            <button type="button" onclick="navigatePortal('dashboard')" aria-label="Close fees page" title="Close fees page" class="shrink-0 w-10 h-10 inline-flex items-center justify-center rounded-xl bg-white border border-slate-200/80 shadow-soft text-slate-600 hover:text-slate-900 hover:bg-slate-50 transition">
-              <i data-lucide="x" class="w-4 h-4" aria-hidden="true"></i>
-            </button>
-          </header>
-
+        <div class="h-full w-full animate-in">
           <iframe
             title="EduSphere Fees & Payments Module"
             src="/assets/aistudio/fees_1_277a956e.html?adm=${encodeURIComponent(student.adm)}"
-            class="w-full h-[calc(100dvh-165px)] md:h-[calc(100dvh-195px)] lg:h-[calc(100dvh-135px)] min-h-[500px] rounded-3xl border border-slate-200/80 bg-[#E6F5F3] shadow-soft"
+            class="h-full min-h-[500px] w-full border-0 bg-[#E6F5F3]"
           ></iframe>
         </div>
       `;
