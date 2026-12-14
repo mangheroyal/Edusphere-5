@@ -204,29 +204,6 @@ export function mountFeesDashboard(root, admissionNumber = '') {
 
     function renderFees() {
       const el = getById('view-fees');
-      const statusPill = getById('launcher-status-pill');
-      const statusDesc = getById('launcher-status-desc');
-      const currKey = monthKeyFromOffset(0);
-      const currMonthObj = state.months.find((m) => m.key === currKey);
-      const currentDue = currMonthObj && !currMonthObj.paid ? monthTotal(currMonthObj) : 0;
-      const totalUnpaid = state.months.filter((m) => !m.paid).reduce((sum, m) => sum + monthTotal(m), 0);
-
-      if (statusPill) {
-        if (currentDue > 0) {
-          statusPill.className = 'px-3 py-1 rounded-full text-xs font-extrabold bg-rose-100 text-rose-700 shrink-0';
-          statusPill.textContent = `${currMonthObj.monthName.split(' ')[0]}: ${formatINR(currentDue)} Due`;
-        } else if (totalUnpaid > 0) {
-          statusPill.className = 'px-3 py-1 rounded-full text-xs font-extrabold bg-amber-100 text-amber-700 shrink-0';
-          statusPill.textContent = `${formatINR(totalUnpaid)} Upcoming`;
-        } else {
-          statusPill.className = 'px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-100 text-emerald-700 shrink-0';
-          statusPill.textContent = 'All Months Paid';
-        }
-      }
-      if (statusDesc) {
-        statusDesc.textContent = 'Click any month row to inspect the itemized prescription of charges (Admission, Tuition, Smart Class, Lab, Transport).';
-      }
-
       const monthCardsHtml = state.months.map((m) => {
         const total = monthTotal(m);
         const isOpen = state.expandedMonthKey === m.key;
