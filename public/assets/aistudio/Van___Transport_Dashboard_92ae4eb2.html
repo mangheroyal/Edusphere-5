@@ -142,7 +142,6 @@
             aria-label="Select Van Time Shift"
             class="px-3 py-2 rounded-xl bg-[#F8FAFC] border border-slate-200/80 text-xs font-bold text-[#0F2E2E] cursor-pointer outline-none"
           >
-            <option value="auto">Shift: Auto (Real-Time)</option>
             <option value="morning">Morning Pickup</option>
             <option value="afternoon">Afternoon Drop</option>
           </select>
@@ -192,7 +191,7 @@
             <line x1="0" y1="150" x2="600" y2="150" stroke="#D1E4E5" stroke-width="8" />
 
             <path
-              d="M 140 165 C 190 165, 220 110, 295 110 C 365 110, 415 72, 470 72"
+              d="M 140 165 L 470 72"
               fill="none"
               stroke="#0D9488"
               stroke-width="4"
@@ -271,38 +270,12 @@
   <script>
     const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 
-    function cubicBezierPoint(p0, p1, p2, p3, t) {
-      const u = 1 - t;
-      const tt = t * t;
-      const uu = u * u;
-      const uuu = uu * u;
-      const ttt = tt * t;
-      return {
-        x: uuu * p0.x + 3 * uu * t * p1.x + 3 * u * tt * p2.x + ttt * p3.x,
-        y: uuu * p0.y + 3 * uu * t * p1.y + 3 * u * tt * p2.y + ttt * p3.y
-      };
-    }
-
     function evaluateRoutePoint(progress) {
       const p = Math.max(0, Math.min(1, progress));
-      if (p <= 0.5) {
-        const localT = p / 0.5;
-        return cubicBezierPoint(
-          { x: 140, y: 165 },
-          { x: 190, y: 165 },
-          { x: 220, y: 110 },
-          { x: 295, y: 110 },
-          localT
-        );
-      }
-      const localT = (p - 0.5) / 0.5;
-      return cubicBezierPoint(
-        { x: 295, y: 110 },
-        { x: 365, y: 110 },
-        { x: 415, y: 72 },
-        { x: 470, y: 72 },
-        localT
-      );
+      return {
+        x: 140 + (470 - 140) * p,
+        y: 165 + (72 - 165) * p
+      };
     }
 
     let vanState = {
@@ -323,7 +296,7 @@
       ]
     };
 
-    let shiftMode = 'auto';
+    let shiftMode = 'morning';
 
     function parseHhMmToSec(str) {
       const m = /^(\d{1,2}):(\d{2})$/.exec(String(str || '').trim());
@@ -370,8 +343,7 @@
       }).join('');
     }
 
-    function buildShiftSchedule(now) {
-      const nowSec = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
+    function buildShiftSchedule() {
       const baseStops = vanState.stops;
       const parsedTimes = baseStops.map((s, idx) => {
         const parsed = parseHhMmToSec(s.time);
@@ -380,26 +352,7 @@
       const morningStart = parsedTimes[0];
       const morningEnd = parsedTimes[parsedTimes.length - 1];
 
-      let effectiveShift = shiftMode;
-      if (effectiveShift === 'auto') {
-        if (nowSec >= morningStart - 900 && nowSec <= morningEnd + 900) {
-          effectiveShift = 'morning';
-        } else if (nowSec >= 13 * 3600 + 30 * 60 && nowSec <= 14 * 3600 + 35 * 60) {
-          effectiveShift = 'afternoon';
-        } else {
-          effectiveShift = 'realtime-shuttle';
-        }
-      }
-
-      if (effectiveShift === 'morning') {
-        return {
-          title: `Morning Pickup Shift (${formatClockSec(morningStart)} – ${formatClockSec(morningEnd)})`,
-          badge: 'Morning Pickup Shift • Live Clock Synced',
-          stops: baseStops.map((s, idx) => ({ ...s, timeSec: parsedTimes[idx] }))
-        };
-      }
-
-      if (effectiveShift === 'afternoon') {
+      if (shiftMode === 'afternoon') {
         const reversed = [...baseStops].reverse();
         const dropStart = 13 * 3600 + 45 * 60;
         const span = Math.max(600, morningEnd - morningStart);
@@ -413,18 +366,10 @@
         };
       }
 
-      const cycleLen = 12 * 60;
-      const cycleStart = Math.floor(nowSec / cycleLen) * cycleLen;
-      const isReturnLeg = Math.floor(nowSec / cycleLen) % 2 === 1;
-      const ordered = isReturnLeg ? [...baseStops].reverse() : baseStops;
-      const totalShuttle = 11 * 60;
       return {
-        title: isReturnLeg ? 'Live Shuttle Return Shift (Synced to Clock)' : 'Live Shuttle Pickup Shift (Synced to Clock)',
-        badge: `Real-Time Shuttle Cycle (${formatClockSec(cycleStart)} – ${formatClockSec(cycleStart + totalShuttle)})`,
-        stops: ordered.map((s, idx) => {
-          const frac = ordered.length > 1 ? idx / (ordered.length - 1) : 1;
-          return { ...s, timeSec: cycleStart + Math.round(frac * totalShuttle) };
-        })
+        title: `Morning Pickup Shift (${formatClockSec(morningStart)} – ${formatClockSec(morningEnd)})`,
+        badge: 'Morning Pickup Shift • Live Clock Synced',
+        stops: baseStops.map((s, idx) => ({ ...s, timeSec: parsedTimes[idx] }))
       };
     }
 
@@ -682,7 +627,7 @@
     function changeShiftMode(mode) {
       shiftMode = mode;
       updateRealTimeTelemetry();
-      showToast(`Switched to ${mode === 'auto' ? 'Auto Real-Time Shift' : mode === 'morning' ? 'Morning Pickup Shift' : 'Afternoon Drop Shift'}`);
+      showToast(`Switched to ${mode === 'afternoon' ? 'Afternoon Drop Shift' : 'Morning Pickup Shift'}`);
     }
 
     let toastTimeout = null;
