@@ -298,8 +298,13 @@ renderStudentDashboardView = function (school, student) {
   </div></section>`;
   const scheduleMarker = '<section class="es-card es-panel" aria-labelledby="student-schedule-title">';
   if (html.includes(scheduleMarker)) html = html.replace(scheduleMarker, studentQuickAccess + scheduleMarker);
+  const notices = getVisibleNoticesForSession().slice(0, 3);
+  const notificationRows = notices.length
+    ? notices.map(notice => `<button type="button" class="es-row w-full text-left" onclick="openNoticeDetailModal('${h(notice.id)}')"><span class="es-row__icon"><i data-lucide="${notice.unread ? 'bell-ring' : 'bell'}" class="w-5 h-5" aria-hidden="true"></i></span><span class="min-w-0 flex-1"><span class="es-row__title block truncate">${h(notice.title)}</span><span class="es-row__sub block truncate">${h(notice.body || notice.date || 'School announcement')}</span></span>${notice.unread ? '<span class="es-badge">New</span>' : ''}</button>`).join('')
+    : '<p class="es-empty">No new notifications.</p>';
   return fxAppend(html,
     esPanel('Homework', esAssignmentList(4, false, student.classId), `<button type="button" class="es-chip" onclick="navigatePortal('assignments')">View all</button>`)
+    + esPanel('Notifications', notificationRows, `<button type="button" class="es-chip" onclick="navigatePortal('notices')">View all</button>`)
     + (teacher ? esPanel('My Class Teacher', `<div class="es-row"><span class="es-row__icon"><i data-lucide="user-round" class="w-5 h-5"></i></span><div class="min-w-0 flex-1"><p class="es-row__title truncate">${h(teacher.name)}</p><p class="es-row__sub truncate">${h(student.studentClass)} &bull; ${h(teacher.subject || 'Class teacher')}</p></div></div>`) : ''));
 };
 const _fxTeacherDash = renderTeacherDashboardView;
