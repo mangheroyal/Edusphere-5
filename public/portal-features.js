@@ -284,9 +284,9 @@ renderStudentDashboardView = function (school, student) {
   const now = new Date();
   const visibleMonths = fxStudentVisibleFeeMonths(now);
   const currMonthKey = fxMonthKey(now.getFullYear(), now.getMonth());
-  const studentFees = serviceData.fees.filter(f => f.studentAdm === student.adm && visibleMonths.has(f.month));
-  const currPending = fxMonthTotal(studentFees.filter(f => f.month === currMonthKey && !f.paid));
-  const pendingFees = currPending > 0 ? currPending : fxMonthTotal(studentFees.filter(f => !f.paid));
+  const studentFees = serviceData.fees.filter(f => String(f.studentAdm) === String(student.adm) && visibleMonths.has(f.month));
+  const currPending = fxMonthBalance(studentFees.filter(f => f.month === currMonthKey));
+  const pendingFees = currPending > 0 ? currPending : fxMonthBalance(studentFees);
   const visible = { ...student, dueAmount: `INR ${pendingFees.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, exams: (student.exams || []).filter(e => e.published !== false) };
   const teacher = state.db.teachers.find(t => t.schoolId === school.id && t.assignedClassId === student.classId);
   let html = _fxStudentDash(school, visible);
@@ -589,11 +589,11 @@ function renderTeacherFeeVerification() {
   if (selected) {
     const rows = months.map(month => {
       const fees = serviceData.fees.filter(fee => fee.studentAdm === selected.adm && fee.month === month);
-      return `<div class="es-row"><div class="min-w-0 flex-1"><p class="es-row__title">${MONTHS[Number(month.slice(5)) - 1]} ${month.slice(0, 4)}</p><p class="es-row__sub">${fees.length ? formatInr(fxMonthTotal(fees)) : 'No fee record'}</p></div><span class="es-badge ${fees.length && fees.some(fee => !fee.paid) ? 'es-badge--warn' : ''}">${!fees.length ? 'No record' : fees.every(fee => fee.paid) ? 'Paid' : 'Unpaid'}</span></div>`;
+      return `<div class="es-row"><div class="min-w-0 flex-1"><p class="es-row__title">${MONTHS[Number(month.slice(5)) - 1]} ${month.slice(0, 4)}</p><p class="es-row__sub">${fees.length ? `${formatInr(fxMonthTotal(fees))} total · ${formatInr(fxMonthBalance(fees))} due` : 'No fee record'}</p></div><span class="es-badge ${fxMonthStatus(fees) !== 'Paid' && fees.length ? 'es-badge--warn' : ''}">${fxMonthStatus(fees)}</span></div>`;
     }).join('');
     return `<div class="space-y-4 animate-in">${fxBack('Teacher Dashboard')}${fxHero('Fee verification', `${h(selected.name)} &bull; Admission ${h(selected.adm)}`, 'wallet')}<button type="button" class="es-chip" onclick="FX.teacherFeeAdm=null;render()">Back to class list</button><section class="es-card p-4">${rows}</section><button type="button" class="es-chip" onclick="fxOpenReceiptVerification()">Verify receipt number</button><p class="text-xs text-[color:var(--es-ink-soft)]">Read-only fee status for the current month and previous two months. Receipt lookups are limited to your assigned class.</p></div>`;
   }
-  return `<div class="space-y-4 animate-in">${fxBack('Teacher Dashboard')}${fxHero('Fee verification', 'Class fee status for this month and the previous two months', 'wallet')}<div class="overflow-x-auto es-card"><table class="w-full min-w-[620px] text-left text-xs"><thead><tr class="border-b border-[color:var(--es-line)]"><th class="p-3">Student / admission no.</th>${months.map(month => `<th class="p-3">${MONTHS[Number(month.slice(5)) - 1]} ${month.slice(0, 4)}</th>`).join('')}</tr></thead><tbody>${students.map(student => `<tr class="border-b border-[color:var(--es-line)] last:border-0"><td class="p-3"><button type="button" class="text-left" onclick="FX.teacherFeeAdm='${h(student.adm)}';render()"><strong class="block">${h(student.name)}</strong><span class="text-[color:var(--es-ink-soft)]">${h(student.adm)}</span></button></td>${months.map(month => { const fees = serviceData.fees.filter(fee => fee.studentAdm === student.adm && fee.month === month); return `<td class="p-3"><span class="es-badge ${fees.length && fees.some(fee => !fee.paid) ? 'es-badge--warn' : ''}">${!fees.length ? 'No record' : fees.every(fee => fee.paid) ? 'Paid' : 'Unpaid'}</span></td>`; }).join('')}</tr>`).join('') || '<tr><td class="p-4" colspan="4"><p class="es-empty">No students in your assigned class.</p></td></tr>'}</tbody></table></div></div>`;
+  return `<div class="space-y-4 animate-in">${fxBack('Teacher Dashboard')}${fxHero('Fee verification', 'Class fee status for this month and the previous two months', 'wallet')}<div class="overflow-x-auto es-card"><table class="w-full min-w-[620px] text-left text-xs"><thead><tr class="border-b border-[color:var(--es-line)]"><th class="p-3">Student / admission no.</th>${months.map(month => `<th class="p-3">${MONTHS[Number(month.slice(5)) - 1]} ${month.slice(0, 4)}</th>`).join('')}</tr></thead><tbody>${students.map(student => `<tr class="border-b border-[color:var(--es-line)] last:border-0"><td class="p-3"><button type="button" class="text-left" onclick="FX.teacherFeeAdm='${h(student.adm)}';render()"><strong class="block">${h(student.name)}</strong><span class="text-[color:var(--es-ink-soft)]">${h(student.adm)}</span></button></td>${months.map(month => { const fees = serviceData.fees.filter(fee => fee.studentAdm === student.adm && fee.month === month); return `<td class="p-3"><span class="es-badge ${fxMonthStatus(fees) !== 'Paid' && fees.length ? 'es-badge--warn' : ''}">${fxMonthStatus(fees)}</span></td>`; }).join('')}</tr>`).join('') || '<tr><td class="p-4" colspan="4"><p class="es-empty">No students in your assigned class.</p></td></tr>'}</tbody></table></div></div>`;
 }
 function fxOpenPrincipalTeacherTimetable(teacherId) {
   const teacher = getSchoolTeachers(state.session.schoolId).find(item => item.id === teacherId);
@@ -935,7 +935,11 @@ function renderStudentLibraryView(student) {
   return `<div class="space-y-4 animate-in">${fxBack()}${fxHero('Library', 'Your books, fines and the E-Library', 'library')}
     <button type="button" class="fx-btn w-full" onclick="FX.elPub=null;navigatePortal('elibrary')"><i data-lucide="book-open" class="w-4 h-4 mr-1.5"></i>Open E-Library</button>
     ${esPanel('Books issued to you', issues.length ? issues.map(i => `<div class="es-row"><span class="es-row__icon"><i data-lucide="book-open" class="w-5 h-5"></i></span><div class="min-w-0 flex-1"><p class="es-row__title truncate">${h(i.title)}</p><p class="es-row__sub">Issued ${h(i.issueDate)} &bull; Renewal ${h(i.renewalDate)}</p></div><span class="es-badge ${i.returned ? '' : 'es-badge--warn'}">${i.returned ? 'Returned' : 'Issued'}</span></div>`).join('') : '<p class="es-empty">No books issued.</p>')}
-    ${esPanel('Library fines', fines.length ? fines.map(f => `<div class="es-row"><div class="min-w-0 flex-1"><p class="es-row__title">${h(f.label)}</p><p class="es-row__sub">${h(f.month)}</p></div><span class="es-badge ${f.paid ? '' : 'es-badge--bad'}">${formatInr(f.amount)}</span></div>`).join('') : '<p class="es-empty">No library fines.</p>')}</div>`;
+    ${esPanel('Library fines', fines.length ? fines.map(f => {
+      const paid = fxFeePaidAmount(f), balance = fxFeeBalance(f);
+      const status = balance === 0 ? 'Paid' : paid > 0 ? `${formatInr(paid)} paid · ${formatInr(balance)} due` : 'Due';
+      return `<div class="es-row"><div class="min-w-0 flex-1"><p class="es-row__title">${h(f.label)}</p><p class="es-row__sub">${h(f.month)}</p></div><span class="es-badge ${balance ? 'es-badge--warn' : ''}">${formatInr(f.amount)} · ${h(status)}</span></div>`;
+    }).join('') : '<p class="es-empty">No library fines.</p>')}</div>`;
 }
 
 // ----------------------------------------------------------------------------- librarian issue flow (class -> student -> book)
@@ -981,9 +985,18 @@ const fxMonthKey = (year, i) => {
   const d = new Date(year, i, 1);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 };
-const fxMonthTotal = list => list.reduce((s, f) => s + Number(f.amount), 0);
+const fxFeePaidAmount = fee => Math.min(Number(fee.amount) || 0, Math.max(0, Number.isFinite(Number(fee.paidAmount)) ? Number(fee.paidAmount) : fee.paid ? Number(fee.amount) || 0 : 0));
+const fxFeeBalance = fee => Math.max(0, (Number(fee.amount) || 0) - fxFeePaidAmount(fee));
+const fxMonthTotal = list => list.reduce((sum, fee) => sum + (Number(fee.amount) || 0), 0);
+const fxMonthPaid = list => list.reduce((sum, fee) => sum + fxFeePaidAmount(fee), 0);
+const fxMonthBalance = list => list.reduce((sum, fee) => sum + fxFeeBalance(fee), 0);
+const fxMonthStatus = list => !list.length ? 'No record' : fxMonthBalance(list) === 0 ? 'Paid' : fxMonthPaid(list) > 0 ? 'Partially paid' : 'Unpaid';
 function fxFeeItems(list, accountant) {
-  return list.map(f => `<div class="flex items-center justify-between gap-2 py-2 border-b border-[color:var(--es-line)] last:border-0"><div class="min-w-0"><p class="text-[12.5px] font-bold truncate">${h(fxFeeCategory(f))}</p><p class="text-[11px] text-[color:var(--es-ink-soft)] truncate">${h(f.label)}</p>${f.receiptNo ? `<p class="text-[10px] text-[color:var(--es-ink-soft)]">Receipt ${h(f.receiptNo)}</p>` : ''}</div><div class="flex items-center gap-2 shrink-0"><strong class="text-[12.5px]">${formatInr(f.amount)}</strong>${accountant ? `<button type="button" data-id="${h(f.id)}" data-paid="${f.paid ? 'false' : 'true'}" onclick="toggleServiceFee(this)" class="es-badge ${f.paid ? '' : 'es-badge--warn'}">${f.paid ? 'Paid' : 'Due'}</button>` : `<span class="es-badge ${f.paid ? '' : 'es-badge--warn'}">${f.paid ? 'Paid' : 'Due'}</span>`}${accountant && !f.issueId ? `<button type="button" data-id="${h(f.id)}" onclick="deleteServiceFee(this)" class="text-rose-600" aria-label="Remove charge"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>` : ''}</div></div>`).join('');
+  return list.map(fee => {
+    const paid = fxFeePaidAmount(fee), balance = fxFeeBalance(fee);
+    const status = balance === 0 ? 'Paid' : paid > 0 ? `Partially paid · ${formatInr(paid)}` : 'Due';
+    return `<div class="flex items-center justify-between gap-2 py-2 border-b border-[color:var(--es-line)] last:border-0"><div class="min-w-0"><p class="text-[12.5px] font-bold truncate">${h(fxFeeCategory(fee))}</p><p class="text-[11px] text-[color:var(--es-ink-soft)] truncate">${h(fee.label)}</p>${fee.receiptNo ? `<p class="text-[10px] text-[color:var(--es-ink-soft)]">Receipt ${h(fee.receiptNo)}</p>` : ''}</div><div class="flex items-center gap-2 shrink-0"><strong class="text-[12.5px]">${formatInr(fee.amount)}</strong>${accountant ? balance > 0 ? `<button type="button" data-id="${h(fee.id)}" data-balance="${balance}" onclick="openServiceFeePayment(this)" class="es-chip">Record payment</button>` : '<span class="es-badge">Paid</span>' : `<span class="es-badge ${balance ? 'es-badge--warn' : ''}">${h(status)}</span>`}${accountant && !fee.issueId && paid === 0 ? `<button type="button" data-id="${h(fee.id)}" onclick="deleteServiceFee(this)" class="text-rose-600" aria-label="Remove charge"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>` : ''}</div></div>`;
+  }).join('');
 }
 function fxShowTransactions() {
   FX.feeHistory = true; FX.feeHistoryMode = 'recent'; FX.feeClassId = null; FX.feeAdm = null; FX.preserveFeeHistory = true;
@@ -1010,35 +1023,45 @@ function renderAccountantServices() {
   const classes = fxServiceClasses();
   const cls = classes.find(c => c.key === FX.feeClassId);
   const stu = cls && cls.students.find(s => s.adm === FX.feeAdm);
-  const dueOf = adm => fxMonthTotal(serviceData.fees.filter(f => f.studentAdm === adm && !f.paid));
-  const paidOf = adm => fxMonthTotal(serviceData.fees.filter(f => f.studentAdm === adm && f.paid));
+  const dueOf = adm => fxMonthBalance(serviceData.fees.filter(f => String(f.studentAdm) === String(adm)));
+  const paidOf = adm => fxMonthPaid(serviceData.fees.filter(f => String(f.studentAdm) === String(adm)));
   const crumb = FX.feeHistory ? fxBack('Fees') : stu ? `<button class="es-chip" onclick="FX.feeAdm=null;render()"><i data-lucide="arrow-left" class="w-3.5 h-3.5 mr-1"></i>${h(cls.label)}</button>` : cls ? `<button class="es-chip" onclick="FX.feeClassId=null;render()"><i data-lucide="arrow-left" class="w-3.5 h-3.5 mr-1"></i>Classes</button>` : fxBack();
   let body;
   if (FX.feeHistory) {
-    const transactions = serviceData.fees.filter(f => f.paid).sort((a, b) => String(b.paidAt || '').localeCompare(String(a.paidAt || '')));
-    const recent = [...transactions.reduce((map, fee) => {
-      const key = `${fee.studentAdm}:${fee.month}`;
-      const entry = map.get(key) || { ...fee, amount: 0, labels: [], receiptNo: fee.receiptNo };
-      entry.amount += Number(fee.amount) || 0; entry.labels.push(fee.label); entry.receiptNo ||= fee.receiptNo; map.set(key, entry); return map;
+    const transactions = fxReceiptTransactions();
+    const recent = [...transactions.reduce((map, transaction) => {
+      const key = `${transaction.studentAdm}:${transaction.month}`;
+      const entry = map.get(key) || { ...transaction, amount: 0, labels: [], receiptNo: transaction.receiptNo };
+      entry.amount += Number(transaction.amount) || 0;
+      entry.labels.push(...transaction.fees.map(fee => fee.label));
+      entry.receiptNo ||= transaction.receiptNo;
+      if (String(transaction.paidAt || '') > String(entry.paidAt || '')) entry.paidAt = transaction.paidAt;
+      map.set(key, entry);
+      return map;
     }, new Map()).values()].slice(0, 12);
-    const rows = (FX.feeHistoryMode === 'recent' ? recent : transactions).map(fee => `<div class="es-row"><div class="min-w-0 flex-1"><p class="es-row__title truncate">${h(serviceStudentName(fee.studentAdm))}${fee.receiptNo ? ` (${h(fee.receiptNo)})` : ''}</p><p class="es-row__sub truncate">${h(fee.month)} &bull; ${h(FX.feeHistoryMode === 'recent' ? fee.labels.join(', ') : fee.label)} &bull; ${h(fee.receiptNo || 'Receipt pending')}</p></div><span class="es-badge">${formatInr(fee.amount)}</span></div>`).join('');
+    const rows = (FX.feeHistoryMode === 'recent' ? recent : transactions).map(transaction => {
+      const labels = FX.feeHistoryMode === 'recent' ? [...new Set(transaction.labels)] : transaction.fees.map(fee => fee.label);
+      return `<div class="es-row"><div class="min-w-0 flex-1"><p class="es-row__title truncate">${h(serviceStudentName(transaction.studentAdm))}${transaction.receiptNo ? ` (${h(transaction.receiptNo)})` : ''}</p><p class="es-row__sub truncate">${h(transaction.month)} &bull; ${h(labels.join(', '))} &bull; ${h(transaction.receiptNo || 'Receipt pending')}</p></div><span class="es-badge">${formatInr(transaction.amount)}</span></div>`;
+    }).join('');
     body = `<div class="es-tabs"><button type="button" class="es-tab ${FX.feeHistoryMode === 'recent' ? 'es-tab--on' : ''}" onclick="FX.feeHistoryMode='recent';render()">Recent</button><button type="button" class="es-tab ${FX.feeHistoryMode === 'all' ? 'es-tab--on' : ''}" onclick="FX.feeHistoryMode='all';render()">All transactions</button></div><section class="es-card p-4">${rows || '<p class="es-empty">No paid transactions yet.</p>'}</section>`;
   } else if (stu) {
     const all = serviceData.fees.filter(f => f.studentAdm === stu.adm);
     const months = fxFeeMonthsForStudent(stu, all);
     body = `<div class="space-y-2.5">${months.map(key => {
-        const list = all.filter(f => f.month === key); const due = list.filter(f => !f.paid);
+        const list = all.filter(f => f.month === key); const due = list.filter(f => fxFeeBalance(f) > 0);
+        const monthDue = fxMonthBalance(list);
         const [year, month] = key.split('-').map(Number); const name = `${MONTHS[month - 1]} ${year}`;
-        const badge = !list.length ? '<span class="es-badge">No charges</span>' : due.length ? '<span class="es-badge es-badge--warn">Due</span>' : '<span class="es-badge">Paid</span>';
+        const status = fxMonthStatus(list);
+        const badge = status === 'No record' ? '<span class="es-badge">No charges</span>' : status === 'Paid' ? '<span class="es-badge">Paid</span>' : `<span class="es-badge es-badge--warn">${h(status)}</span>`;
         return `<details class="es-card fx-month" ${FX.feeOpen === key ? 'open' : ''} ontoggle="fxToggleFeeMonth(this,'${key}')"><summary><span class="font-extrabold text-[13.5px]">${name}</span><span class="flex items-center gap-2"><strong class="text-[12.5px]">${list.length ? formatInr(fxMonthTotal(list)) : ''}</strong>${badge}<i data-lucide="chevron-down" class="w-4 h-4"></i></span></summary>
           <div class="px-4 pb-4">${list.length ? fxFeeItems(list, true) : '<p class="es-empty">Nothing charged for this month.</p>'}
-          <div class="flex flex-wrap gap-2 mt-3"><button class="es-chip" onclick="fxOpenCharges('${key}')">Add charges</button>${due.length ? `<button class="es-chip es-chip--solid" onclick="fxPayMonth('${key}')">Mark month paid (${formatInr(fxMonthTotal(due))})</button>` : ''}${list.length && !due.length ? `<button class="es-chip" onclick="fxDownloadReceipt('${h(stu.adm)}','${key}')"><i data-lucide="download" class="w-3.5 h-3.5 mr-1"></i>Receipt PDF</button>` : ''}</div></div></details>`;
+          <div class="flex flex-wrap gap-2 mt-3"><button class="es-chip" onclick="fxOpenCharges('${key}')">Add charges</button>${monthDue > 0 ? `<button class="es-chip es-chip--solid" onclick="fxPayMonth('${key}')">Record remaining fees paid (${formatInr(monthDue)})</button>` : ''}${list.length && !due.length ? `<button class="es-chip" onclick="fxDownloadReceipt('${h(stu.adm)}','${key}')"><i data-lucide="download" class="w-3.5 h-3.5 mr-1"></i>Receipt PDF</button>` : ''}</div></div></details>`;
       }).join('')}</div>`;
   } else if (cls) {
     const students = cls.students.filter(s => FX.feeStatus === 'all' || (FX.feeStatus === 'due' ? dueOf(s.adm) > 0 : FX.feeStatus === 'paid' ? paidOf(s.adm) > 0 && dueOf(s.adm) === 0 : true));
     body = `<div class="flex items-center justify-between gap-2"><div class="es-tabs"><button type="button" class="es-tab ${FX.feeStatus === 'all' ? 'es-tab--on' : ''}" onclick="FX.feeStatus='all';render()">All</button><button type="button" class="es-tab ${FX.feeStatus === 'paid' ? 'es-tab--on' : ''}" onclick="FX.feeStatus='paid';render()">Paid</button><button type="button" class="es-tab ${FX.feeStatus === 'due' ? 'es-tab--on' : ''}" onclick="FX.feeStatus='due';render()">Due</button></div><button type="button" class="es-chip" onclick="fxOpenBaseFees('${h(cls.key)}')">Base fees</button></div><section class="es-card p-4">${students.map(s => { const d = dueOf(s.adm), p = paidOf(s.adm); const status = d ? 'Due' : p ? 'Paid' : 'No fees'; return `<div class="es-row"><span class="es-row__icon"><i data-lucide="user-round" class="w-5 h-5"></i></span><div class="min-w-0 flex-1"><p class="es-row__title truncate">${h(s.name)}</p><p class="es-row__sub">ADM ${h(s.adm)} &bull; Paid ${formatInr(p)} &bull; Due ${formatInr(d)}</p></div><span class="es-badge ${d ? 'es-badge--warn' : ''}">${status}</span><button type="button" class="es-chip" onclick="FX.feeAdm='${h(s.adm)}';render()">Months</button></div>`; }).join('') || '<p class="es-empty">No students match this fee status.</p>'}</section>`;
   } else {
-    const pending = serviceData.fees.filter(f => !f.paid).reduce((s, f) => s + Number(f.amount), 0);
+    const pending = fxMonthBalance(serviceData.fees);
     body = `<div class="es-tiles">${classes.map(c => esTile({ title: h(c.label), meta: `${c.students.length} students`, icon: 'school', tone: ['teal', 'blue', 'yellow', 'purple'][c.label.length % 4], onclick: `fxSelectFeeClass('${h(c.key)}')` })).join('') || '<p class="es-empty">No classes yet.</p>'}</div>
       <div class="flex items-center justify-between gap-2"><p class="text-[12px] font-bold text-[color:var(--es-ink-soft)]">Unpaid: ${formatInr(pending)}</p><div class="flex gap-2"><button type="button" onclick="fxOpenReceiptSettings()" class="es-chip">Receipt setup</button><button onclick="exportServiceFees()" class="es-chip">Export ledger</button></div></div>`;
   }
@@ -1093,7 +1116,7 @@ function exportServiceFees(classId) {
     if (!fxFeeMonthsForStudent(student, []).includes(month)) return '—';
     const entries = serviceData.fees.filter(fee => fee.studentAdm === student.adm && fee.month === month);
     const expected = (serviceData.baseFees?.[classId] || []).filter(item => month === fxFeeMonthsForStudent(student, [])[0] || !/admission/i.test(item.category));
-    return entries.length ? entries.every(fee => fee.paid) ? 'Paid' : 'Unpaid' : expected.length ? 'Unpaid' : 'No charge';
+    return entries.length ? fxMonthStatus(entries) : expected.length ? 'Unpaid' : 'No charge';
   })])];
   const url = URL.createObjectURL(new Blob([rows.map(row => row.map(cell).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' }));
   const link = document.createElement('a'); link.href = url; link.download = `fee-ledger-class-${String(cls.label).replace(/[^a-z0-9-]/gi, '-')}.csv`; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); closeModal();
@@ -1121,13 +1144,18 @@ async function fxSaveReceiptSettings(event) {
 function fxReceiptTransactions(query = '') {
   const normalized = query.trim().toUpperCase();
   const groups = new Map();
-  (serviceData.fees || []).filter(fee => fee.paid && fee.receiptNo).forEach(fee => {
-    if (normalized && !String(fee.receiptNo).toUpperCase().includes(normalized)) return;
-    const group = groups.get(fee.receiptNo) || { receiptNo: fee.receiptNo, fees: [], amount: 0, studentAdm: fee.studentAdm, month: fee.month, paidAt: fee.paidAt, paidBy: fee.paidBy };
-    group.fees.push(fee);
-    group.amount += Number(fee.amount) || 0;
-    if (String(fee.paidAt || '') > String(group.paidAt || '')) group.paidAt = fee.paidAt;
-    groups.set(fee.receiptNo, group);
+  (serviceData.fees || []).forEach(fee => {
+    const payments = Array.isArray(fee.payments) && fee.payments.length ? fee.payments : fee.paid && fee.receiptNo ? [{ amount: fee.amount, paidAt: fee.paidAt, paidBy: fee.paidBy, receiptNo: fee.receiptNo }] : [];
+    payments.forEach(payment => {
+      const receiptNo = String(payment.receiptNo || '');
+      if (!receiptNo || normalized && !receiptNo.toUpperCase().includes(normalized)) return;
+      const group = groups.get(receiptNo) || { receiptNo, fees: [], amount: 0, studentAdm: fee.studentAdm, month: fee.month, paidAt: payment.paidAt, paidBy: payment.paidBy };
+      group.fees.push({ ...fee, amount: Number(payment.amount) || 0, paidAt: payment.paidAt, paidBy: payment.paidBy, receiptNo });
+      group.amount += Number(payment.amount) || 0;
+      if (String(payment.paidAt || '') > String(group.paidAt || '')) group.paidAt = payment.paidAt;
+      if (!group.paidBy && payment.paidBy) group.paidBy = payment.paidBy;
+      groups.set(receiptNo, group);
+    });
   });
   return [...groups.values()].sort((a, b) => String(b.paidAt || '').localeCompare(String(a.paidAt || '')));
 }
@@ -1225,10 +1253,8 @@ async function fxPayMonth(month) {
 }
 function renderStudentServiceFees(student) {
   const fees = (serviceData.fees || []).filter(fee => fee.studentAdm === student.adm);
-  const paidFees = fees.filter(fee => fee.paid);
-  const pendingFees = fees.filter(fee => !fee.paid);
-  const paidTotal = fxMonthTotal(paidFees);
-  const pendingTotal = fxMonthTotal(pendingFees);
+  const paidTotal = fxMonthPaid(fees);
+  const pendingTotal = fxMonthBalance(fees);
   const total = paidTotal + pendingTotal;
   const months = new Map();
   fees.forEach(fee => {
@@ -1242,23 +1268,31 @@ function renderStudentServiceFees(student) {
     return match ? new Date(Number(match[1]), Number(match[2]) - 1).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' }) : month === 'undated' ? 'Date not specified' : month;
   };
   const monthCards = [...months.entries()].sort(([a], [b]) => b.localeCompare(a)).map(([month, items]) => {
-    const monthPaid = fxMonthTotal(items.filter(fee => fee.paid));
-    const monthPending = fxMonthTotal(items.filter(fee => !fee.paid));
+    const monthPaid = fxMonthPaid(items);
+    const monthPending = fxMonthBalance(items);
     return `<article class="rounded-2xl border border-[color:var(--es-line)] bg-white p-4">
       <div class="flex flex-wrap items-start justify-between gap-3">
         <div><h3 class="text-sm font-extrabold text-[color:var(--es-ink)]">${h(monthLabel(month))}</h3><p class="mt-1 text-[11px] text-[color:var(--es-ink-soft)]">${items.length} fee item${items.length === 1 ? '' : 's'}</p></div>
         <div class="text-right"><p class="text-sm font-extrabold">${formatInr(fxMonthTotal(items))}</p><p class="mt-1 text-[10px] text-[color:var(--es-ink-soft)]">${monthPending ? `${formatInr(monthPaid)} paid · ${formatInr(monthPending)} due` : 'Paid in full'}</p></div>
       </div>
-      <div class="mt-3 divide-y divide-[color:var(--es-line)]">${items.map(fee => `<div class="flex items-center justify-between gap-3 py-2.5"><div class="min-w-0"><p class="truncate text-xs font-bold">${h(fee.label || fxFeeCategory(fee))}</p>${fee.receiptNo ? `<p class="mt-0.5 truncate text-[10px] text-[color:var(--es-ink-soft)]">Receipt ${h(fee.receiptNo)}</p>` : ''}</div><div class="flex shrink-0 items-center gap-2"><strong class="text-xs">${formatInr(fee.amount)}</strong><span class="es-badge ${fee.paid ? '' : 'es-badge--warn'}">${fee.paid ? 'Paid' : 'Due'}</span></div></div>`).join('')}</div>
+      <div class="mt-3 divide-y divide-[color:var(--es-line)]">${items.map(fee => {
+        const paid = fxFeePaidAmount(fee), balance = fxFeeBalance(fee);
+        const status = balance === 0 ? 'Paid' : paid > 0 ? `${formatInr(paid)} paid · ${formatInr(balance)} due` : 'Due';
+        return `<div class="flex items-center justify-between gap-3 py-2.5"><div class="min-w-0"><p class="truncate text-xs font-bold">${h(fee.label || fxFeeCategory(fee))}</p>${fee.receiptNo ? `<p class="mt-0.5 truncate text-[10px] text-[color:var(--es-ink-soft)]">Receipt ${h(fee.receiptNo)}</p>` : ''}</div><div class="flex shrink-0 items-center gap-2"><strong class="text-xs">${formatInr(fee.amount)}</strong><span class="es-badge ${balance ? 'es-badge--warn' : ''}">${h(status)}</span></div></div>`;
+      }).join('')}</div>
     </article>`;
   }).join('');
+  const paymentEvents = fees.flatMap(fee => {
+    const events = Array.isArray(fee.payments) && fee.payments.length ? fee.payments : fee.paid ? [{ id: fee.id, amount: fee.amount, paidAt: fee.paidAt, receiptNo: fee.receiptNo }] : [];
+    return events.map(payment => ({ ...payment, month: fee.month, label: fee.label || fxFeeCategory(fee) }));
+  });
   const receiptGroups = new Map();
-  paidFees.forEach(fee => {
-    const key = fee.receiptNo || `${fee.month || 'undated'}:${fee.paidAt || fee.id}`;
-    const receipt = receiptGroups.get(key) || { receiptNo: fee.receiptNo, month: fee.month, paidAt: fee.paidAt, amount: 0, labels: [] };
-    receipt.amount += Number(fee.amount) || 0;
-    receipt.labels.push(fee.label || fxFeeCategory(fee));
-    if (String(fee.paidAt || '') > String(receipt.paidAt || '')) receipt.paidAt = fee.paidAt;
+  paymentEvents.forEach(payment => {
+    const key = payment.receiptNo || payment.id || `${payment.month || 'undated'}:${payment.paidAt || payment.label}`;
+    const receipt = receiptGroups.get(key) || { receiptNo: payment.receiptNo, month: payment.month, paidAt: payment.paidAt, amount: 0, labels: [] };
+    receipt.amount += Number(payment.amount) || 0;
+    receipt.labels.push(payment.label);
+    if (String(payment.paidAt || '') > String(receipt.paidAt || '')) receipt.paidAt = payment.paidAt;
     receiptGroups.set(key, receipt);
   });
   const paymentRows = [...receiptGroups.values()].sort((a, b) => String(b.paidAt || '').localeCompare(String(a.paidAt || ''))).map(receipt => {
@@ -1268,12 +1302,12 @@ function renderStudentServiceFees(student) {
   }).join('');
   return `<section class="es-card p-4 space-y-3"><h2 class="es-section-title">Fee summary</h2><div class="grid grid-cols-3 gap-2"><div class="rounded-xl bg-slate-50 p-2"><span class="block text-[10px] text-[color:var(--es-ink-soft)]">Total fees</span><strong class="text-[12px]">${formatInr(total)}</strong></div><div class="rounded-xl bg-emerald-50 p-2"><span class="block text-[10px] text-emerald-700">Paid</span><strong class="text-[12px] text-emerald-800">${formatInr(paidTotal)}</strong></div><div class="rounded-xl bg-rose-50 p-2"><span class="block text-[10px] text-rose-700">Pending</span><strong class="text-[12px] text-rose-800">${formatInr(pendingTotal)}</strong></div></div></section>
     <section class="es-card p-4 space-y-3" aria-labelledby="student-fee-breakdown-title"><div class="flex items-start justify-between gap-3"><div><h2 id="student-fee-breakdown-title" class="es-section-title">Fee breakdown</h2><p class="mt-1 text-[11px] text-[color:var(--es-ink-soft)]">Recorded fee items and current status</p></div><i data-lucide="list-checks" class="h-5 w-5 text-[color:var(--es-teal-700)]" aria-hidden="true"></i></div>${monthCards || '<p class="es-empty">No fee items have been recorded for this account.</p>'}</section>
-    <section class="es-card p-4 space-y-2" aria-labelledby="student-payment-history-title"><div class="flex items-center justify-between gap-3"><div><h2 id="student-payment-history-title" class="es-section-title">Payment history</h2><p class="mt-1 text-[11px] text-[color:var(--es-ink-soft)]">Payments already recorded by the school</p></div><span class="es-badge">${paidFees.length} paid</span></div><div class="divide-y divide-[color:var(--es-line)]">${paymentRows || '<p class="es-empty py-3">No payments have been recorded yet.</p>'}</div></section>`;
+    <section class="es-card p-4 space-y-2" aria-labelledby="student-payment-history-title"><div class="flex items-center justify-between gap-3"><div><h2 id="student-payment-history-title" class="es-section-title">Payment history</h2><p class="mt-1 text-[11px] text-[color:var(--es-ink-soft)]">Payments already recorded by the school</p></div><span class="es-badge">${receiptGroups.size} payments</span></div><div class="divide-y divide-[color:var(--es-line)]">${paymentRows || '<p class="es-empty py-3">No payments have been recorded yet.</p>'}</div></section>`;
 }
 const _fxStudentFeePage = renderStudentFeesView;
 renderStudentFeesView = function (school, student) {
   const fees = (serviceData.fees || []).filter(f => f.studentAdm === student.adm);
-  const pending = fxMonthTotal(fees.filter(f => !f.paid));
+  const pending = fxMonthBalance(fees);
   const dueAmount = `INR ${pending.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   return _fxStudentFeePage(school, { ...student, dueAmount });
 };
@@ -1296,7 +1330,7 @@ async function fxDownloadReceipt(adm, month) {
   const school = fxSchool(); const student = fxStudentOf(adm) || serviceData.students.find(s => s.adm === adm) || { name: adm };
   const paidItem = list.filter(f => f.paidAt).sort((a, b) => b.paidAt.localeCompare(a.paidAt))[0];
   const paidAt = paidItem ? new Date(paidItem.paidAt) : new Date();
-  const isPaid = list.every(f => f.paid);
+  const isPaid = list.every(f => fxFeeBalance(f) === 0);
   const receiptNo = list.find(f => f.receiptNo)?.receiptNo || `BILL-${adm}-${month}`;
   const doc = new window.jspdf.jsPDF({ unit: 'pt', format: 'a4' });
   const line = (text, x, y, size = 10, style = 'normal') => { doc.setFont('helvetica', style); doc.setFontSize(size); doc.text(String(text), x, y); };
@@ -1314,7 +1348,7 @@ async function fxDownloadReceipt(adm, month) {
   doc.setDrawColor(200, 220, 222); doc.line(40, 240, 555, 240);
   line('Particulars', 40, 260, 10, 'bold'); line('Status', 380, 260, 10, 'bold'); line('Amount (INR)', 555, 260, 10, 'bold');
   let y = 282;
-  list.forEach(f => { line(`${fxFeeCategory(f)} - ${f.label}`.slice(0, 55), 40, y); line(f.paid ? 'Paid' : 'Due', 380, y); doc.text(Number(f.amount).toLocaleString('en-IN'), 555, y, { align: 'right' }); y += 22; });
+  list.forEach(f => { const paid = fxFeePaidAmount(f), balance = fxFeeBalance(f); const status = balance === 0 ? 'Paid' : paid > 0 ? `Partial: INR ${paid.toLocaleString('en-IN')} paid` : 'Due'; line(`${fxFeeCategory(f)} - ${f.label}`.slice(0, 55), 40, y); line(status, 380, y); doc.text(Number(f.amount).toLocaleString('en-IN'), 555, y, { align: 'right' }); y += 22; });
   doc.line(40, y, 555, y); y += 24;
   line('Total', 40, y, 12, 'bold'); doc.setFont('helvetica', 'bold'); doc.text(`INR ${fxMonthTotal(list).toLocaleString('en-IN')}`, 555, y, { align: 'right' });
   y += 36; line(isPaid ? 'This is a computer generated receipt.' : 'Fee bill — payment is pending.', 40, y, 9);

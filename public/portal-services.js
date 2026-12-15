@@ -27,6 +27,7 @@ function serviceStudentName(adm) {
 }
 const serviceInput = 'w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-xs';
 const serviceButton = 'px-3.5 py-2 rounded-xl bg-indigo-950 text-white text-xs font-bold';
+const formatServiceAmount = value => `INR ${Number(value || 0).toLocaleString('en-IN')}`;
 
 function renderServiceStaff() {
   return `<div class="space-y-4 animate-in"><button onclick="navigatePortal('dashboard')" class="px-3 py-2 rounded-xl bg-white border text-xs font-bold">Dashboard</button>
@@ -83,18 +84,50 @@ function openServiceFine(button) {
 }
 async function saveServiceFine(event) { event.preventDefault(); const form = event.currentTarget, f = new FormData(form); try { await serviceAction({ action: 'fine', id: form.dataset.id, amount: Number(f.get('amount')), month: f.get('month'), reason: f.get('reason') }); closeModal(); showToast('Fine added to student fees.', 'success'); } catch (error) { showToast(error.message, 'error'); } }
 function renderAccountantServices() {
-  const pending = serviceData.fees.filter(f => !f.paid).reduce((sum, f) => sum + f.amount, 0);
+  const pending = serviceData.fees.reduce((sum, fee) => {
+    const amount = Number(fee.amount) || 0;
+    const recordedPaid = Number(fee.paidAmount);
+    const paid = Math.min(amount, Math.max(0, Number.isFinite(recordedPaid) ? recordedPaid : fee.paid ? amount : 0));
+    return sum + Math.max(0, amount - paid);
+  }, 0);
   return `<div class="space-y-4 animate-in"><div class="bg-blushCard rounded-3xl p-4"><h1 class="text-lg font-extrabold">Accountant Fee Ledger</h1><p class="text-xs text-slate-600 mt-1">Recorded unpaid fees: INR ${pending.toLocaleString('en-IN')}</p></div>
     <form onsubmit="addServiceFee(event)" class="bg-white rounded-2xl border p-4 space-y-3"><h2 class="text-sm font-extrabold">Add fee item</h2><label class="block text-xs font-bold">Student<select name="studentAdm" required class="${serviceInput} mt-1"><option value="">Select student</option>${serviceStudentOptions()}</select></label><label class="block text-xs font-bold">Fee description<input name="label" required maxlength="150" class="${serviceInput} mt-1"></label><div class="grid grid-cols-2 gap-2"><label class="block text-xs font-bold">Month<input name="month" type="month" required value="${toLocalDateStr().slice(0, 7)}" class="${serviceInput} mt-1"></label><label class="block text-xs font-bold">Amount (INR)<input name="amount" type="number" min="1" max="10000000" required class="${serviceInput} mt-1"></label></div><button class="${serviceButton}">Add fee</button></form>
     <div class="flex items-center justify-between"><h2 class="text-xs font-extrabold uppercase text-slate-500">Fee items</h2><button onclick="exportServiceFees()" class="text-xs font-bold text-indigo-700">Download CSV</button></div>
-    ${serviceData.fees.length ? serviceData.fees.map(f => `<div class="bg-white rounded-2xl border p-4 space-y-2"><h3 class="text-sm font-bold">${escapeHtml(f.label)}</h3><p class="text-xs text-slate-600">${escapeHtml(serviceStudentName(f.studentAdm))} • ${escapeHtml(f.month)}</p><div class="flex items-center justify-between gap-2"><span class="text-xs font-extrabold">INR ${Number(f.amount).toLocaleString('en-IN')} • ${f.paid ? 'Paid' : 'Unpaid'}</span><div class="flex gap-2"><button type="button" data-id="${escapeHtml(f.id)}" data-paid="${f.paid ? 'false' : 'true'}" onclick="toggleServiceFee(this)" class="px-3 py-2 rounded-xl bg-sageCard text-sageIcon text-xs font-bold">Mark ${f.paid ? 'unpaid' : 'paid'}</button>${f.issueId ? '' : `<button type="button" data-id="${escapeHtml(f.id)}" onclick="deleteServiceFee(this)" class="text-xs text-rose-700 font-bold">Remove</button>`}</div></div></div>`).join('') : '<p class="bg-white p-4 rounded-2xl text-xs text-slate-500">No fee items recorded yet.</p>'}</div>`;
+    ${serviceData.fees.length ? serviceData.fees.map(f => {
+      const amount = Number(f.amount) || 0;
+      const recordedPaid = Number(f.paidAmount);
+      const paidAmount = Math.min(amount, Math.max(0, Number.isFinite(recordedPaid) ? recordedPaid : f.paid ? amount : 0));
+      const balance = Math.max(0, amount - paidAmount);
+      return `<div class="bg-white rounded-2xl border p-4 space-y-2"><h3 class="text-sm font-bold">${escapeHtml(f.label)}</h3><p class="text-xs text-slate-600">${escapeHtml(serviceStudentName(f.studentAdm))} • ${escapeHtml(f.month)}</p><div class="flex flex-wrap items-center justify-between gap-2"><span class="text-xs font-extrabold">${formatServiceAmount(amount)} total • ${formatServiceAmount(paidAmount)} paid • ${formatServiceAmount(balance)} due</span><div class="flex gap-2">${balance > 0 ? `<button type="button" data-id="${escapeHtml(f.id)}" data-balance="${balance}" onclick="openServiceFeePayment(this)" class="px-3 py-2 rounded-xl bg-sageCard text-sageIcon text-xs font-bold">Record payment</button>` : '<span class="text-xs font-bold text-emerald-700">Paid in full</span>'}${f.issueId || paidAmount > 0 ? '' : `<button type="button" data-id="${escapeHtml(f.id)}" onclick="deleteServiceFee(this)" class="text-xs text-rose-700 font-bold">Remove</button>`}</div></div></div>`;
+    }).join('') : '<p class="bg-white p-4 rounded-2xl text-xs text-slate-500">No fee items recorded yet.</p>'}</div>`;
 }
 async function addServiceFee(event) { event.preventDefault(); const f = new FormData(event.currentTarget); try { await serviceAction({ action: 'add-fee', studentAdm: f.get('studentAdm'), label: f.get('label'), month: f.get('month'), amount: Number(f.get('amount')) }); showToast('Fee added.', 'success'); } catch (error) { showToast(error.message, 'error'); } }
-async function toggleServiceFee(button) { try { await serviceAction({ action: 'set-paid', id: button.dataset.id, paid: button.dataset.paid === 'true' }); } catch (error) { showToast(error.message, 'error'); } }
+function openServiceFeePayment(button) {
+  const fee = serviceData.fees.find(item => item.id === button.dataset.id);
+  const balance = Number(button.dataset.balance);
+  if (!fee || !Number.isSafeInteger(balance) || balance < 1) return;
+  openModal(`<form onsubmit="recordServiceFeePayment(event)" data-id="${escapeHtml(fee.id)}" data-payment-id="${crypto.randomUUID()}" class="p-5 space-y-3"><h2 class="text-base font-extrabold">Record fee payment</h2><p class="text-xs text-slate-600">${escapeHtml(fee.label)} • ${escapeHtml(serviceStudentName(fee.studentAdm))}</p><p class="text-xs font-bold">Remaining balance: ${formatServiceAmount(balance)}</p><label class="block text-xs font-bold">Amount received (INR)<input name="amount" type="number" min="1" max="${balance}" step="1" value="${balance}" required class="${serviceInput} mt-1"></label><div class="flex gap-2"><button class="${serviceButton}">Save payment</button><button type="button" onclick="closeModal()" class="px-3 py-2 rounded-xl bg-slate-100 text-xs font-bold">Cancel</button></div></form>`);
+}
+async function recordServiceFeePayment(event) {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const values = new FormData(form);
+  try {
+    await serviceAction({ action: 'record-payment', id: form.dataset.id, paymentId: form.dataset.paymentId, amount: Number(values.get('amount')) });
+    closeModal();
+    showToast('Payment recorded and fee balance updated.', 'success');
+  } catch (error) { showToast(error.message, 'error'); }
+}
 async function deleteServiceFee(button) { try { await serviceAction({ action: 'delete-fee', id: button.dataset.id }); showToast('Fee removed.', 'success'); } catch (error) { showToast(error.message, 'error'); } }
 function exportServiceFees() {
   const cell = value => { let str = String(value ?? ''); if (/^[\s]*[=+@\-\t\r]/.test(str)) str = "'" + str; return '"' + str.replace(/"/g, '""') + '"'; };
-  const rows = [['Admission', 'Student', 'Month', 'Description', 'Amount', 'Status'], ...serviceData.fees.map(f => [f.studentAdm, serviceStudentName(f.studentAdm), f.month, f.label, f.amount, f.paid ? 'Paid' : 'Unpaid'])];
+  const rows = [['Admission', 'Student', 'Month', 'Description', 'Amount', 'Paid', 'Due', 'Status'], ...serviceData.fees.map(f => {
+    const amount = Number(f.amount) || 0;
+    const recordedPaid = Number(f.paidAmount);
+    const paid = Math.min(amount, Math.max(0, Number.isFinite(recordedPaid) ? recordedPaid : f.paid ? amount : 0));
+    const due = Math.max(0, amount - paid);
+    return [f.studentAdm, serviceStudentName(f.studentAdm), f.month, f.label, amount, paid, due, due === 0 ? 'Paid' : paid ? 'Partially paid' : 'Unpaid'];
+  })];
   const url = URL.createObjectURL(new Blob([rows.map(r => r.map(cell).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' }));
   const link = document.createElement('a'); link.href = url; link.download = 'fee-ledger.csv'; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

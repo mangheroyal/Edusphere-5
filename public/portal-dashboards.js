@@ -133,7 +133,7 @@ function renderStudentDashboardView(school, student) {
   const feeMonth = toLocalDateStr().slice(0, 7);
   const liveDue = Array.isArray(serviceData?.fees)
     ? serviceData.fees
-        .filter(fee => fee.studentAdm === student.adm && fee.month === feeMonth)
+        .filter(fee => String(fee.studentAdm) === String(student.adm) && fee.month === feeMonth)
         .reduce((sum, fee) => sum + Math.max(0, Number(fee.amount || 0) - (fee.paid ? Number(fee.amount || 0) : Number(fee.paidAmount || 0))), 0)
     : null;
   const dueNumeric = liveDue === null ? Number(String(student.dueAmount || 'INR 0').replace(/[^0-9.]/g, '')) || 0 : liveDue;
@@ -242,8 +242,8 @@ function renderPrincipalDashboardView(school) {
   const teachersPresent = teachers.filter(t => t.selfAttendance && t.selfAttendance[todayStr] === 'present').length;
   const teachersAbsent = teachers.filter(t => t.selfAttendance && t.selfAttendance[todayStr] === 'absent').length;
   const teacherPct = teachers.length ? (teachersPresent / teachers.length) * 100 : 0;
-  const received = serviceData.fees.filter(f => f.paid).reduce((s, f) => s + f.amount, 0);
-  const pending = serviceData.fees.filter(f => !f.paid).reduce((s, f) => s + f.amount, 0);
+  const received = fxMonthPaid(serviceData.fees);
+  const pending = fxMonthBalance(serviceData.fees);
 
   const classBars = classes.map(c => {
     const list = students.filter(s => s.classId === c.id);
@@ -279,31 +279,20 @@ function renderPrincipalDashboardView(school) {
 // --------------------------------------------------------------- Accountant
 function renderAccountantDashboard(school) {
   const fees = serviceData.fees;
-  const paid = fees.filter(f => f.paid);
-  const unpaid = fees.filter(f => !f.paid);
-  const receivedTotal = paid.reduce((s, f) => s + f.amount, 0);
-  const pendingTotal = unpaid.reduce((s, f) => s + f.amount, 0);
+  const receivedTotal = fxMonthPaid(fees);
+  const pendingTotal = fxMonthBalance(fees);
   const total = receivedTotal + pendingTotal;
   const thisMonth = toLocalDateStr().slice(0, 7);
-  const overdue = unpaid.filter(f => f.month < thisMonth).reduce((s, f) => s + f.amount, 0);
+  const overdue = fees.filter(fee => fee.month < thisMonth).reduce((sum, fee) => sum + fxFeeBalance(fee), 0);
   const rate = total ? (receivedTotal / total) * 100 : 0;
-  const recentGroups = new Map();
-  paid.forEach(fee => {
-    const key = `${fee.studentAdm}:${fee.month}`;
-    const entry = recentGroups.get(key) || { ...fee, amount: 0, labels: [] };
-    entry.amount += Number(fee.amount) || 0;
-    entry.labels.push(fee.label);
-    entry.receiptNo ||= fee.receiptNo;
-    recentGroups.set(key, entry);
-  });
-  const recentTransactions = [...recentGroups.values()].sort((a, b) => String(b.paidAt || '').localeCompare(String(a.paidAt || '')));
+  const recentTransactions = fxReceiptTransactions();
   const byClass = {};
   fees.forEach(f => {
-    const stu = serviceData.students.find(s => s.adm === f.studentAdm);
+    const stu = serviceData.students.find(s => String(s.adm) === String(f.studentAdm));
     const key = (stu && (stu.studentClass || stu.classId)) || 'Unassigned';
     byClass[key] = byClass[key] || { paid: 0, total: 0 };
-    byClass[key].total += f.amount;
-    if (f.paid) byClass[key].paid += f.amount;
+    byClass[key].total += Number(f.amount) || 0;
+    byClass[key].paid += fxFeePaidAmount(f);
   });
   const name = (state.session.inspectedProfile?.role === 'accountant' ? state.session.inspectedProfile.name : '') || state.session.displayName || state.session.userId;
 
@@ -326,7 +315,7 @@ function renderAccountantDashboard(school) {
       </div>
     </section>
 
-    ${esPanel('Recent Transactions', recentTransactions.slice(0, 5).map(f => `<div class="es-row"><div class="min-w-0 flex-1"><p class="es-row__title truncate">${escapeHtml(serviceStudentName(f.studentAdm))}</p><p class="es-row__sub truncate">${escapeHtml(f.month)} &bull; ${escapeHtml(f.labels.join(', '))} &bull; ${escapeHtml(f.receiptNo || 'Receipt pending')}</p></div><span class="es-badge">${formatInr(f.amount)}</span></div>`).join('') || '<p class="es-empty">No payments received yet.</p>', `<button class="es-chip" onclick="fxShowTransactions()">View all</button>`)}
+    ${esPanel('Recent Transactions', recentTransactions.slice(0, 5).map(f => `<div class="es-row"><div class="min-w-0 flex-1"><p class="es-row__title truncate">${escapeHtml(serviceStudentName(f.studentAdm))}</p><p class="es-row__sub truncate">${escapeHtml(f.month)} &bull; ${escapeHtml(f.fees.map(fee => fee.label).join(', '))} &bull; ${escapeHtml(f.receiptNo || 'Receipt pending')}</p></div><span class="es-badge">${formatInr(f.amount)}</span></div>`).join('') || '<p class="es-empty">No payments received yet.</p>', `<button class="es-chip" onclick="fxShowTransactions()">View all</button>`)}
     ${esPanel('Fee Collection Progress (Class-wise)', Object.entries(byClass).map(([cls, v]) => { const p = v.total ? (v.paid / v.total) * 100 : 0; return esBar(p, escapeHtml(cls), formatPct(p)); }).join('') || '<p class="es-empty">No fee records yet.</p>')}
   </div>`;
 }
@@ -338,8 +327,8 @@ function renderLibrarianDashboard(school) {
   const today = toLocalDateStr();
   const overdue = active.filter(i => i.renewalDate < today);
   const fines = serviceData.fees.filter(f => f.issueId);
-  const collected = fines.filter(f => f.paid).reduce((s, f) => s + f.amount, 0);
-  const outstanding = fines.filter(f => !f.paid).reduce((s, f) => s + f.amount, 0);
+  const collected = fxMonthPaid(fines);
+  const outstanding = fxMonthBalance(fines);
   const name = (state.session.inspectedProfile?.role === 'librarian' ? state.session.inspectedProfile.name : '') || state.session.displayName || state.session.userId;
   const lateDays = i => Math.max(1, Math.round((new Date(today) - new Date(i.renewalDate)) / 86400000));
   const classOf = adm => { const s = serviceData.students.find(x => x.adm === adm); return s ? (s.studentClass || s.classId || '') : ''; };

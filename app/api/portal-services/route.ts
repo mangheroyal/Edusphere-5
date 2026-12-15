@@ -10,7 +10,8 @@ export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
 type Issue = { id: string; studentAdm: string; title: string; issueDate: string; renewalDate: string; returned: boolean }
-type Fee = { id: string; studentAdm: string; month: string; label: string; amount: number; paid: boolean; issueId?: string; category?: string; paidAt?: string; paidBy?: string; receiptNo?: string; baseFeeClassId?: string; baseFeeKey?: string }
+type FeePayment = { id: string; amount: number; paidAt: string; paidBy: string; receiptNo: string }
+type Fee = { id: string; studentAdm: string; month: string; label: string; amount: number; paid: boolean; paidAmount?: number; payments?: FeePayment[]; issueId?: string; category?: string; paidAt?: string; paidBy?: string; receiptNo?: string; baseFeeClassId?: string; baseFeeKey?: string }
 type FeeItem = { category: string; amount: number }
 type Services = { issues: Issue[]; fees: Fee[]; baseFees: Record<string, FeeItem[]>; receiptAssets?: { letterheadUrl?: string; principalSignatureUrl?: string; accountantSignatureUrl?: string; headOfSchoolSignatureUrl?: string } }
 const empty = (): Services => ({ issues: [], fees: [], baseFees: {} })
@@ -36,6 +37,29 @@ function feeScheduleMonths(doj: unknown): string[] {
 const text = (value: unknown, max = 150) => typeof value === 'string' ? value.trim().slice(0, max) : ''
 const validDate = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value))
 const validMonth = (value: string) => /^\d{4}-(0[1-9]|1[0-2])$/.test(value)
+function feePaidAmount(fee: Fee): number {
+  const amount = Number(fee.amount) || 0
+  const recorded = Number(fee.paidAmount)
+  return Math.min(amount, Math.max(0, Number.isFinite(recorded) ? recorded : fee.paid ? amount : 0))
+}
+function recordFeePayment(fee: Fee, amount: number, accountName: string, receiptNo = `RC-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${randomUUID().slice(0, 6).toUpperCase()}`, paymentId: string = randomUUID()) {
+  const payments = Array.isArray(fee.payments) ? fee.payments : []
+  const existingPayment = payments.find(payment => payment.id === paymentId)
+  if (existingPayment) {
+    if (existingPayment.amount === amount) return
+    throw new Error('Payment request ID has already been used.')
+  }
+  const remaining = Math.max(0, Number(fee.amount) - feePaidAmount(fee))
+  if (!Number.isSafeInteger(amount) || amount < 1 || amount > remaining) throw new Error('Enter an amount up to the remaining fee balance.')
+  if (payments.length >= 500) throw new Error('Payment history limit reached for this fee.')
+  const paidAt = new Date().toISOString()
+  fee.payments = [...payments, { id: paymentId, amount, paidAt, paidBy: accountName, receiptNo }]
+  fee.paidAmount = feePaidAmount(fee) + amount
+  fee.paid = fee.paidAmount >= Number(fee.amount)
+  fee.paidAt = paidAt
+  fee.paidBy = accountName
+  fee.receiptNo = receiptNo
+}
 
 async function handleGET() {
   const current = await getPortalSession()
@@ -113,12 +137,12 @@ async function handlePOST(request: Request) {
         const classStudents = students.filter(student => student.classId === classId)
         for (const student of classStudents) {
           const months = feeScheduleMonths(student.doj)
-          services.fees = services.fees.filter(fee => !(fee.studentAdm === student.adm && fee.baseFeeClassId === classId && !fee.paid))
+          services.fees = services.fees.filter(fee => !(fee.studentAdm === student.adm && fee.baseFeeClassId === classId && feePaidAmount(fee) === 0))
           if (!student.doj) throw new Error('Set each student’s date of joining before applying base fees.')
           months.forEach((month, index) => validated.forEach(item => {
             if (index > 0 && /admission/i.test(item.category)) return
             const key = item.category.toLowerCase()
-            const alreadyPaid = services.fees.some(fee => fee.studentAdm === student.adm && fee.baseFeeClassId === classId && fee.month === month && fee.baseFeeKey === key && fee.paid)
+            const alreadyPaid = services.fees.some(fee => fee.studentAdm === student.adm && fee.baseFeeClassId === classId && fee.month === month && fee.baseFeeKey === key && feePaidAmount(fee) > 0)
             if (alreadyPaid) return
             services.fees.push({ id: randomUUID(), studentAdm: String(student.adm), month, label: item.category, category: item.category, amount: item.amount, paid: false, baseFeeClassId: classId, baseFeeKey: key })
           }))
@@ -166,24 +190,32 @@ async function handlePOST(request: Request) {
           accountantSignatureUrl: safeUrl(assets.accountantSignatureUrl),
           headOfSchoolSignatureUrl: safeUrl(assets.headOfSchoolSignatureUrl),
         }
+      } else if (action === 'record-payment' && role === 'accountant') {
+        const fee = services.fees.find(item => item.id === body.id)
+        const amount = Number(body.amount)
+        const paymentId = text(body.paymentId, 80)
+        if (!fee) throw new Error('Fee item not found.')
+        if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(paymentId)) throw new Error('Invalid payment request ID.')
+        recordFeePayment(fee, amount, current.account.displayName, undefined, paymentId)
       } else if (action === 'set-paid' && role === 'accountant') {
-        const fee = services.fees.find(f => f.id === body.id)
+        const fee = services.fees.find(item => item.id === body.id)
         if (!fee || typeof body.paid !== 'boolean') throw new Error('Fee item not found.')
-        fee.paid = body.paid
-        fee.paidAt = body.paid ? new Date().toISOString() : undefined
-        fee.paidBy = body.paid ? current.account.displayName : undefined
-        fee.receiptNo = body.paid ? `RC-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${randomUUID().slice(0, 6).toUpperCase()}` : undefined
+        if (!body.paid && feePaidAmount(fee) > 0) throw new Error('Recorded payments cannot be removed here.')
+        if (body.paid) {
+          const remaining = Math.max(0, Number(fee.amount) - feePaidAmount(fee))
+          if (remaining) recordFeePayment(fee, remaining, current.account.displayName)
+        }
       } else if (action === 'pay-month' && role === 'accountant') {
         const month = text(body.month)
         if (!validMonth(month) || !studentExists) throw new Error('Choose a student and month.')
-        const stamp = new Date().toISOString()
-        const due = services.fees.filter(f => f.studentAdm === adm && f.month === month && !f.paid)
+        const due = services.fees.filter(fee => fee.studentAdm === adm && fee.month === month && feePaidAmount(fee) < Number(fee.amount))
         if (!due.length) throw new Error('Nothing is due for this month.')
         const receiptNo = `RC-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${randomUUID().slice(0, 6).toUpperCase()}`
-        due.forEach(f => { f.paid = true; f.paidAt = stamp; f.paidBy = current.account.displayName; f.receiptNo = receiptNo })
+        due.forEach(fee => recordFeePayment(fee, Number(fee.amount) - feePaidAmount(fee), current.account.displayName, receiptNo))
       } else if (action === 'delete-fee' && role === 'accountant') {
         const fee = services.fees.find(f => f.id === body.id)
         if (!fee || fee.issueId) throw new Error('Library fines cannot be deleted here.')
+        if (feePaidAmount(fee) > 0) throw new Error('Fees with recorded payments cannot be removed.')
         services.fees = services.fees.filter(f => f.id !== fee.id)
       } else {
         throw new Error('Action is not permitted.')
