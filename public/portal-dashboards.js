@@ -130,8 +130,14 @@ function renderStudentDashboardView(school, student) {
     .sort((a, b) => String(a.dueDate).localeCompare(String(b.dueDate)));
   const dueThisWeek = assignments.filter(assignment => assignmentDaysLeft(assignment.dueDate) < 7).length;
   const month = new Date().toLocaleDateString('en-US', { month: 'long' });
-  const dueAmount = String(student.dueAmount || 'INR 0').trim();
-  const dueNumeric = Number(dueAmount.replace(/[^0-9.]/g, '')) || 0;
+  const feeMonth = toLocalDateStr().slice(0, 7);
+  const liveDue = Array.isArray(serviceData?.fees)
+    ? serviceData.fees
+        .filter(fee => fee.studentAdm === student.adm && fee.month === feeMonth)
+        .reduce((sum, fee) => sum + Math.max(0, Number(fee.amount || 0) - (fee.paid ? Number(fee.amount || 0) : Number(fee.paidAmount || 0))), 0)
+    : null;
+  const dueNumeric = liveDue === null ? Number(String(student.dueAmount || 'INR 0').replace(/[^0-9.]/g, '')) || 0 : liveDue;
+  const dueAmount = `INR ${dueNumeric.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   const cleared = dueNumeric === 0;
   const dateLabel = new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
   const { formattedTime } = getLiveTimeInfo();
@@ -156,7 +162,7 @@ function renderStudentDashboardView(school, student) {
     <section class="es-student-overview" aria-label="Student summary">
       <button type="button" class="es-card es-student-overview__card es-student-overview__attendance" onclick="navigatePortal('attendance')">
         <span class="es-student-overview__title">Attendance</span>
-        <div class="es-student-overview__attendance-row"><div class="es-student-overview__ring">${esRing(pct, 52)}</div><div class="es-student-overview__attendance-copy"><strong>${escapeHtml(esInitialLabel(pct))}</strong></div></div>
+        <div class="es-student-overview__attendance-row"><div class="es-student-overview__ring">${esRing(pct, 52)}</div><div class="es-student-overview__attendance-copy"><strong>${escapeHtml(esInitialLabel(pct))}</strong><span>${Number(att.attendedCount) || 0} / ${Number(att.totalEvaluated) || 0} Classes Attended</span></div></div>
       </button>
       <button type="button" class="es-card es-student-overview__card es-student-overview__classwork" onclick="navigatePortal('assignments')">
         <span class="es-student-overview__title">Homework </span>
