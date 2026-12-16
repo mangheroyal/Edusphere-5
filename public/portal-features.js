@@ -292,12 +292,14 @@ function fxOnlineTestCard(test, teacher) {
   return `<article class="es-row"><span class="es-row__icon"><i data-lucide="${test.type === 'mcq' ? 'list-checks' : 'external-link'}" class="w-5 h-5" aria-hidden="true"></i></span><div class="min-w-0 flex-1"><p class="es-row__title truncate">${h(test.title)}</p><p class="es-row__sub">${h(details)}</p></div>${action}</article>`;
 }
 function fxOnlineTestPanel(teacher, classId) {
-  const tests = (extras.onlineTests || []).filter(test => !classId || test.classId === classId).slice(0, 5);
+  const tests = (extras.onlineTests || []).filter(test => !classId || test.classId === classId).slice(0, 4);
   const list = tests.length ? tests.map(test => fxOnlineTestCard(test, teacher)).join('') : '<p class="es-empty">No online tests have been published yet.</p>';
+  const destination = teacher ? 'teacher-tests' : 'tests';
+  const more = `<div class="flex justify-center pt-3"><button type="button" class="es-chip" onclick="navigatePortal('${destination}')">${teacher ? 'More tests' : 'More tests'}</button></div>`;
   const action = teacher
     ? `<button type="button" class="es-chip" onclick="navigatePortal('teacher-tests')">Manage tests</button>`
     : `<button type="button" class="es-chip" onclick="navigatePortal('tests')">View all</button>`;
-  return esPanel('Online Tests', list, action);
+  return esPanel('Online Tests', list + more, action);
 }
 function fxOnlineTestQuestionEditor(index) {
   return `<fieldset class="online-test-question rounded-2xl border border-[color:var(--es-line)] p-3"><legend class="px-1 text-xs font-extrabold">Question ${index + 1}</legend><div class="flex flex-col gap-2"><label class="fx-label">Question text<input name="prompt" maxlength="500" required class="fx-input" placeholder="Enter the question"></label><div class="grid grid-cols-1 gap-2 sm:grid-cols-2">${['A', 'B', 'C', 'D'].map((label, option) => `<label class="fx-label">Option ${label}<input name="option${option}" maxlength="200" required class="fx-input" placeholder="Option ${label}"></label>`).join('')}</div><label class="fx-label">Correct answer<select name="correctIndex" required class="fx-input">${['A', 'B', 'C', 'D'].map((label, option) => `<option value="${option}">Option ${label}</option>`).join('')}</select></label></div></fieldset>`;
@@ -314,7 +316,7 @@ function fxToggleOnlineTestFields(select) {
 }
 function renderOnlineTestsPage(teacher) {
   const tests = extras.onlineTests || [];
-  const testForm = teacher ? `<form onsubmit="fxCreateOnlineTest(event)" class="${fxCard}"><h2 class="text-sm font-extrabold">Create a test</h2><label class="fx-label" for="online-test-title">Test title<input id="online-test-title" name="title" maxlength="100" required class="fx-input" placeholder="e.g. Fractions practice"></label><label class="fx-label" for="online-test-type">Test format<select id="online-test-type" name="type" class="fx-input" onchange="fxToggleOnlineTestFields(this)"><option value="link">Add a test link</option><option value="mcq">Create multiple-choice questions</option></select></label><div id="online-test-link-fields"><label class="fx-label" for="online-test-url">Test link<input id="online-test-url" name="url" type="url" maxlength="600" class="fx-input" placeholder="https://"></label></div><div id="online-test-mcq-fields" class="hidden flex-col gap-3"><div id="online-test-questions" class="flex flex-col gap-3">${fxOnlineTestQuestionEditor(0)}</div><button type="button" class="es-chip self-start" onclick="fxAddOnlineTestQuestion()">Add question</button></div><button type="submit" class="fx-btn w-full">Publish test to my class</button></form>` : '';
+  const testForm = teacher ? `<form onsubmit="fxCreateOnlineTest(event)" class="${fxCard}"><h2 class="text-sm font-extrabold">Create a test</h2><label class="fx-label" for="online-test-title">Test title<input id="online-test-title" name="title" maxlength="100" required class="fx-input" placeholder="e.g. Fractions practice"></label><label class="fx-label" for="online-test-class">Class<select id="online-test-class" name="classId" required class="fx-input">${(extras.classes || []).map(item => `<option value="${h(item.id)}" ${item.id === teacher.assignedClassId ? 'selected' : ''}>${h(item.name || item.id)}${item.section ? ` · ${h(item.section)}` : ''}</option>`).join('')}</select></label><label class="fx-label" for="online-test-type">Test format<select id="online-test-type" name="type" class="fx-input" onchange="fxToggleOnlineTestFields(this)"><option value="link">Add a test link</option><option value="mcq">Create multiple-choice questions</option></select></label><div id="online-test-link-fields"><label class="fx-label" for="online-test-url">Test link<input id="online-test-url" name="url" type="url" maxlength="600" class="fx-input" placeholder="https://"></label></div><div id="online-test-mcq-fields" class="hidden flex-col gap-3"><div id="online-test-questions" class="flex flex-col gap-3">${fxOnlineTestQuestionEditor(0)}</div><button type="button" class="es-chip self-start" onclick="fxAddOnlineTestQuestion()">Add question</button></div><button type="submit" class="fx-btn w-full">Publish test to my class</button></form>` : '';
   const list = tests.length ? tests.map(test => fxOnlineTestCard(test, teacher)).join('') : '<p class="es-empty">No online tests have been published yet.</p>';
   return `<div class="space-y-4 animate-in">${fxBack(teacher ? 'Teacher Dashboard' : 'Student Dashboard')}${fxHero('Online Tests', teacher ? `${tests.length} tests for your assigned class` : 'Tests published for your class', 'file-check-2')}${testForm}<section class="es-card p-4"><h2 class="es-section-title mb-3">${teacher ? 'Published tests' : 'Available tests'}</h2><div class="divide-y divide-[color:var(--es-line)]">${list}</div></section></div>`;
 }
@@ -352,7 +354,7 @@ async function fxCreateOnlineTest(event) {
   const submit = form.querySelector('button[type="submit"]');
   submit.disabled = true;
   try {
-    await extraAction({ action: 'create-online-test', title: form.elements.title.value, type, url: form.elements.url.value, questions });
+    await extraAction({ action: 'create-online-test', classId: form.elements.classId.value, title: form.elements.title.value, type, url: form.elements.url.value, questions });
     render();
     showToast('Test published for your class.', 'success');
   } catch (error) { showToast(error.message, 'error'); submit.disabled = false; }

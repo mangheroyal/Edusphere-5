@@ -146,7 +146,7 @@ async function handleGET() {
       genders: { [scope.loginId]: ex.genders[scope.loginId] ?? '' },
       attendanceSubmissions: ex.attendanceSubmissions.filter((item) => item.classId === scope.classId),
       subscription: [],
-      onlineTests: ex.onlineTests.filter((test) => test.classId === scope.classId),
+      onlineTests: ex.onlineTests,
       testAttempts: [],
     }
   } else if (scope.role === 'accountant') {
@@ -214,11 +214,11 @@ async function handlePOST(request: Request) {
       const now = new Date().toISOString()
 
       if (action === 'create-online-test' && role === 'teacher') {
-        const classId = scope.classId
+        const classId = text(body.classId, 120)
         const classes = Array.isArray(data.classes) ? data.classes as Rec[] : []
         const title = text(body.title, 100)
         const type = text(body.type, 20)
-        if (!classId || !classes.some((item) => item.id === classId) || !title || !['link', 'mcq'].includes(type)) throw new Error('Choose a title and a valid test type for your assigned class.')
+        if (!classId || !classes.some((item) => item.id === classId) || !title || !['link', 'mcq'].includes(type)) throw new Error('Choose a title, valid class and test type.')
         let url = ''
         let questions: Rec[] = []
         if (type === 'link') {
