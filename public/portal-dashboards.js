@@ -156,7 +156,7 @@ function renderStudentDashboardView(school, student) {
     <section class="es-student-overview" aria-label="Student summary">
       <button type="button" class="es-card es-student-overview__card es-student-overview__attendance" onclick="navigatePortal('attendance')">
         <span class="es-student-overview__title">Attendance</span>
-        <div class="es-student-overview__attendance-row"><div class="es-student-overview__ring">${esRing(pct, 52)}</div><div class="es-student-overview__attendance-copy"><strong>${escapeHtml(esInitialLabel(pct))}</strong></div></div>
+        <div class="es-student-overview__attendance-row"><div class="es-student-overview__ring">${esRing(pct, 52)}</div><div class="es-student-overview__attendance-copy"><strong>${escapeHtml(esInitialLabel(pct))}</strong><span>${Number(att.attendedCount) || 0}/${Number(att.totalEvaluated) || 0} classes attended</span></div></div>
       </button>
       <button type="button" class="es-card es-student-overview__card es-student-overview__classwork" onclick="navigatePortal('assignments')">
         <span class="es-student-overview__title">Homework </span>
