@@ -1,4 +1,4 @@
-import { mapPortalFeesToMonths } from './fees-ledger.mjs'
+import { buildUpiPaymentUrl, mapPortalFeesToMonths } from './fees-ledger.mjs'
 
 export function mountFeesDashboard(root, admissionNumber = '') {
   const getById = (id) => root.querySelector('#' + id);
@@ -19,11 +19,15 @@ export function mountFeesDashboard(root, admissionNumber = '') {
       months: [],
       expandedMonthKey: monthKeyFromOffset(0),
       syncing: false,
+      upiDetails: { vpa: '', payeeName: '' },
+      receiptAssets: {},
     };
 
     const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
     const formatINR = (num) => '₹' + Number(num || 0).toLocaleString('en-IN');
     const monthTotal = (m) => m.items.reduce((sum, item) => sum + Number(item.amount || 0), 0);
+    const monthPaidTotal = (m) => m.items.reduce((sum, item) => sum + Number(item.paidAmount || 0), 0);
+    const monthBalance = (m) => Math.max(0, monthTotal(m) - monthPaidTotal(m));
 
     function updateRealTimeClock() {
       const now = new Date();
@@ -59,6 +63,11 @@ export function mountFeesDashboard(root, admissionNumber = '') {
             ...item,
             icon: iconForCategory(item.name),
           })),
+        }));
+        state.upiDetails = svc.upiDetails || { vpa: '', payeeName: '' };
+        state.receiptAssets = svc.receiptAssets || {};
+        window.dispatchEvent(new CustomEvent('portal-student-fees-updated', {
+          detail: { studentAdm: targetAdm, fees: studentFees, receiptAssets: state.receiptAssets, upiDetails: state.upiDetails },
         }));
         if (!state.months.some((month) => month.key === state.expandedMonthKey)) {
           state.expandedMonthKey = state.months.find((month) => month.key === currKey)?.key || state.months[0]?.key || null;
@@ -127,11 +136,16 @@ export function mountFeesDashboard(root, admissionNumber = '') {
         const total = monthTotal(m);
         const isOpen = state.expandedMonthKey === m.key;
         const isCurrent = m.key === monthKeyFromOffset(0);
+        const amountPaid = monthPaidTotal(m);
+        const balance = monthBalance(m);
+        const hasUpi = Boolean(state.upiDetails.vpa && state.upiDetails.payeeName);
         const badgeHtml = m.paid
           ? `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200/70">Paid</span>`
           : m.upcoming
             ? `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sky-50 text-sky-700 border border-sky-200/70">Upcoming</span>`
-            : `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200/70">Due Now</span>`;
+            : amountPaid > 0
+              ? `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-700 border border-amber-200/70">Partially paid</span>`
+              : `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200/70">Due Now</span>`;
 
         const prescriptionHtml = isOpen
           ? `
@@ -153,21 +167,24 @@ export function mountFeesDashboard(root, admissionNumber = '') {
                       </span>
                       <div class="min-w-0">
                         <p class="text-xs sm:text-sm font-bold text-slate-800 truncate">${esc(item.name)}</p>
-                        <p class="text-[11px] text-slate-400 truncate">${esc(item.note)} &bull; ${item.paidAmount ? `INR ${formatINR(item.paidAmount)} recorded` : 'Unpaid in accountant ledger'}</p>
+                        <p class="text-[11px] text-slate-400 truncate">${esc(item.note)} &bull; ${item.paidAmount ? `${formatINR(item.paidAmount)} paid` : 'Unpaid in accountant ledger'}${item.balance > 0 && item.paidAmount ? ` · ${formatINR(item.balance)} due` : ''}</p>
                       </div>
                     </div>
                     <span class="text-xs sm:text-sm font-extrabold text-slate-800 shrink-0">${formatINR(item.amount)}</span>
                   </div>
                 `).join('')}
-                <div class="flex items-center justify-between px-4 py-3 bg-fee-50/40 rounded-b-2xl">
-                  <span class="text-xs sm:text-sm font-extrabold text-slate-800">Monthly Total</span>
+                <div class="flex items-center justify-between gap-3 px-4 py-3 bg-fee-50/40 rounded-b-2xl">
+                  <span><span class="block text-xs sm:text-sm font-extrabold text-slate-800">Monthly Total</span><span class="block text-[11px] text-slate-500">${formatINR(amountPaid)} paid · ${formatINR(balance)} due</span></span>
                   <span class="text-sm sm:text-base font-extrabold text-fee-700">${formatINR(total)}</span>
                 </div>
               </div>
 
-              <div class="flex flex-wrap items-center justify-between gap-2.5 pt-1">
-                <p class="text-xs font-semibold text-slate-500">Fee status is read-only and follows the accountant ledger.</p>
-                ${m.paid && m.txnId ? `<button type="button" data-fee-action="show-receipt" data-month-key="${m.key}" class="px-4 py-2 rounded-xl bg-fee-500 hover:bg-fee-600 text-white text-xs font-bold flex items-center gap-2"><i class="fa-solid fa-receipt" aria-hidden="true"></i> View accountant receipt</button>` : ''}
+              <div class="space-y-2.5 pt-1">
+                <p role="status" aria-live="polite" class="text-xs font-semibold text-slate-500">${hasUpi ? 'UPI payments remain pending until the accountant verifies and records them.' : 'The accountant has not configured school UPI details yet.'}</p>
+                <div class="flex flex-wrap justify-end gap-2.5">
+                  <button type="button" data-fee-action="pay-upi" data-month-key="${m.key}" ${balance > 0 && hasUpi ? '' : 'disabled'} class="px-4 py-2 rounded-xl bg-fee-500 text-white text-xs font-bold flex items-center gap-2 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-600 disabled:opacity-100"><i class="fa-solid fa-mobile-screen-button" aria-hidden="true"></i> ${balance > 0 ? hasUpi ? `Pay ${formatINR(balance)} with UPI` : 'UPI not configured' : 'Paid in full'}</button>
+                  <button type="button" data-fee-action="download-template" data-month-key="${m.key}" class="px-4 py-2 rounded-xl border border-slate-200 bg-white text-slate-700 text-xs font-bold flex items-center gap-2 hover:bg-slate-50"><i class="fa-solid fa-download" aria-hidden="true"></i> Download accountant template</button>
+                </div>
               </div>
             </div>
           `
@@ -233,7 +250,7 @@ export function mountFeesDashboard(root, admissionNumber = '') {
                     ? paidMonths.map((m) => `
                         <tr class="hover:bg-slate-50/70">
                           <td class="py-3 pr-3 font-bold text-fee-600">
-                            <button type="button" data-fee-action="show-receipt" data-month-key="${m.key}" class="hover:underline">${m.txnId || 'REC-' + m.key}</button>
+                            <button type="button" data-fee-action="download-template" data-month-key="${m.key}" class="hover:underline">${m.txnId || 'REC-' + m.key}</button>
                           </td>
                           <td class="py-3 pr-3 text-slate-700 font-medium">${m.monthName}</td>
                           <td class="py-3 pr-3 text-slate-500">${m.paymentDate || 'Recorded'}</td>
@@ -250,6 +267,31 @@ export function mountFeesDashboard(root, admissionNumber = '') {
           </div>
         </div>
       `;
+    }
+
+    function openUpiPayment(monthKey) {
+      const month = state.months.find((item) => item.key === monthKey);
+      if (!month || monthBalance(month) < 1) return;
+      const url = buildUpiPaymentUrl({
+        vpa: state.upiDetails.vpa,
+        payeeName: state.upiDetails.payeeName,
+        amount: monthBalance(month),
+        note: `Fee ${state.student.adm} ${month.key}`,
+      });
+      if (!url) {
+        showToast('The accountant has not configured valid UPI payment details.', 'info');
+        return;
+      }
+      window.location.href = url;
+    }
+
+    function downloadAccountantTemplate(monthKey) {
+      if (!state.months.some((item) => item.key === monthKey)) return;
+      if (typeof window.fxDownloadReceipt !== 'function') {
+        showToast('Accountant receipt template is unavailable. Please reload and try again.', 'info');
+        return;
+      }
+      window.fxDownloadReceipt(state.student.adm, monthKey);
     }
 
     function showReceiptModal(monthKey) {
@@ -334,6 +376,8 @@ export function mountFeesDashboard(root, admissionNumber = '') {
       switch (control.dataset.feeAction) {
         case 'toggle-month': toggleMonthCard(monthKey); break;
         case 'refresh-ledger': syncFromPortalApi(); break;
+        case 'pay-upi': openUpiPayment(monthKey); break;
+        case 'download-template': downloadAccountantTemplate(monthKey); break;
         case 'show-receipt': showReceiptModal(monthKey); break;
         case 'close-modal': closeModal(control.dataset.modalId); break;
         case 'remove-toast': control.parentElement.remove(); break;

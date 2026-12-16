@@ -1204,8 +1204,9 @@ function exportServiceFees(classId) {
 }
 function fxOpenReceiptSettings() {
   const assets = serviceData.receiptAssets || {};
+  const upi = serviceData.upiDetails || {};
   const fields = [['letterheadUrl', 'School letterhead'], ['principalSignatureUrl', 'Principal signature'], ['accountantSignatureUrl', 'Accountant signature']];
-  openModal(`<form onsubmit="fxSaveReceiptSettings(event)" class="p-5 flex flex-col gap-3 overflow-y-auto"><h3 class="text-base font-extrabold">Receipt letterhead & signatures</h3><p class="text-xs text-[color:var(--es-ink-soft)]">Upload the school letterhead for the top of the document and principal/accountant signatures for the bottom.</p>${fields.map(([key, label]) => `<label class="fx-label">${label}${assets[key] ? `<img src="${h(assets[key])}" alt="Current ${label.toLowerCase()}" class="mt-2 h-14 max-w-full object-contain">` : ''}<input type="file" name="${key}" accept="image/png,image/jpeg" class="fx-input mt-2"></label>`).join('')}<div class="flex flex-col gap-2"><button class="fx-btn w-full" type="submit">Save receipt assets</button><button type="button" class="es-chip justify-center" onclick="fxDownloadSampleReceipt()">Download sample receipt</button><button type="button" class="fx-btn fx-btn--ghost" onclick="closeModal()">Cancel</button></div></form>`);
+  openModal(`<form onsubmit="fxSaveReceiptSettings(event)" class="p-5 flex flex-col gap-3 overflow-y-auto"><h3 class="text-base font-extrabold">Receipt letterhead & signatures</h3><p class="text-xs text-[color:var(--es-ink-soft)]">Upload the school letterhead for the top of the document and principal/accountant signatures for the bottom.</p>${fields.map(([key, label]) => `<label class="fx-label">${label}${assets[key] ? `<img src="${h(assets[key])}" alt="Current ${label.toLowerCase()}" class="mt-2 h-14 max-w-full object-contain">` : ''}<input type="file" name="${key}" accept="image/png,image/jpeg" class="fx-input mt-2"></label>`).join('')}<section class="border-t border-[color:var(--es-line)] pt-3 space-y-2"><h4 class="text-sm font-extrabold">Student UPI payment details</h4><p class="text-xs text-[color:var(--es-ink-soft)]">Students can open their UPI app to pay. The fee ledger updates only after you verify and record the payment.</p><label class="fx-label">School UPI ID<input name="upiVpa" type="text" inputmode="email" autocomplete="off" maxlength="160" value="${h(upi.vpa || '')}" placeholder="school@bank" class="fx-input mt-1"></label><label class="fx-label">Payee name<input name="upiPayeeName" type="text" autocomplete="organization" maxlength="100" value="${h(upi.payeeName || '')}" placeholder="School name" class="fx-input mt-1"></label></section><div class="flex flex-col gap-2"><button class="fx-btn w-full" type="submit">Save receipt and payment settings</button><button type="button" class="es-chip justify-center" onclick="fxDownloadSampleReceipt()">Download sample receipt</button><button type="button" class="fx-btn fx-btn--ghost" onclick="closeModal()">Cancel</button></div></form>`);
 }
 async function fxSaveReceiptSettings(event) {
   event.preventDefault();
@@ -1216,7 +1217,11 @@ async function fxSaveReceiptSettings(event) {
       const file = form.elements[key].files[0];
       if (file) assets[key] = (await fxUpload([file]))[0].url;
     }
-    const response = await fetch('/api/portal-services', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'set-receipt-assets', assets }) });
+    const upiDetails = {
+      vpa: String(form.elements.upiVpa.value || '').trim(),
+      payeeName: String(form.elements.upiPayeeName.value || '').trim(),
+    };
+    const response = await fetch('/api/portal-services', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'set-receipt-assets', assets, upiDetails }) });
     const result = await response.json();
     if (!response.ok) throw new Error(result.error || 'Unable to save receipt settings.');
     await loadServices(); closeModal(); render(); showToast('Receipt assets saved.', 'success');

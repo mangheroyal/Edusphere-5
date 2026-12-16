@@ -1,10 +1,10 @@
-let serviceData = { issues: [], fees: [], students: [], staff: [], baseFees: {}, receiptAssets: {} };
+let serviceData = { issues: [], fees: [], students: [], staff: [], baseFees: {}, receiptAssets: {}, upiDetails: { vpa: '', payeeName: '' } };
 let servicesRequestInFlight = null;
 
 async function loadServices() {
   if (servicesRequestInFlight) return servicesRequestInFlight;
   if (!state.session || !['principal', 'librarian', 'accountant', 'student'].includes(state.session.role)) {
-    serviceData = { issues: [], fees: [], students: [], staff: [], baseFees: {}, receiptAssets: {} };
+    serviceData = { issues: [], fees: [], students: [], staff: [], baseFees: {}, receiptAssets: {}, upiDetails: { vpa: '', payeeName: '' } };
     return;
   }
   servicesRequestInFlight = (async () => {
@@ -19,14 +19,25 @@ async function loadServices() {
 }
 
 async function syncStudentDashboardServices() {
-  if (document.visibilityState !== 'visible' || state.session?.role !== 'student' || state.session?.activeView !== 'dashboard') return;
+  if (document.visibilityState !== 'visible' || state.session?.role !== 'student') return;
+  const viewBeforeRefresh = state.session.activeView;
   const scroller = document.getElementById('portal-main-scroll');
   const scrollTop = scroller?.scrollTop || 0;
   await loadServices();
-  if (state.session?.role !== 'student' || state.session?.activeView !== 'dashboard') return;
-  render();
-  document.getElementById('portal-main-scroll')?.scrollTo({ top: scrollTop });
+  if (state.session?.role !== 'student' || state.session?.activeView !== viewBeforeRefresh) return;
+  if (['dashboard', 'library'].includes(viewBeforeRefresh)) {
+    render();
+    document.getElementById('portal-main-scroll')?.scrollTo({ top: scrollTop });
+  }
 }
+
+window.addEventListener('portal-student-fees-updated', event => {
+  const detail = event.detail || {};
+  if (state.session?.role !== 'student' || String(state.session.userId) !== String(detail.studentAdm)) return;
+  serviceData.fees = Array.isArray(detail.fees) ? detail.fees : [];
+  serviceData.receiptAssets = detail.receiptAssets || serviceData.receiptAssets;
+  serviceData.upiDetails = detail.upiDetails || serviceData.upiDetails;
+});
 
 setInterval(syncStudentDashboardServices, 60000);
 document.addEventListener('visibilitychange', syncStudentDashboardServices);

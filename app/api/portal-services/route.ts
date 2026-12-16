@@ -13,8 +13,9 @@ type Issue = { id: string; studentAdm: string; title: string; issueDate: string;
 type FeePayment = { id: string; amount: number; paidAt: string; paidBy: string; receiptNo: string }
 type Fee = { id: string; studentAdm: string; month: string; label: string; amount: number; paid: boolean; paidAmount?: number; payments?: FeePayment[]; issueId?: string; category?: string; paidAt?: string; paidBy?: string; receiptNo?: string; baseFeeClassId?: string; baseFeeKey?: string }
 type FeeItem = { category: string; amount: number }
-type Services = { issues: Issue[]; fees: Fee[]; baseFees: Record<string, FeeItem[]>; receiptAssets?: { letterheadUrl?: string; principalSignatureUrl?: string; accountantSignatureUrl?: string; headOfSchoolSignatureUrl?: string } }
-const empty = (): Services => ({ issues: [], fees: [], baseFees: {} })
+type UpiDetails = { vpa: string; payeeName: string }
+type Services = { issues: Issue[]; fees: Fee[]; baseFees: Record<string, FeeItem[]>; receiptAssets?: { letterheadUrl?: string; principalSignatureUrl?: string; accountantSignatureUrl?: string; headOfSchoolSignatureUrl?: string }; upiDetails?: UpiDetails }
+const empty = (): Services => ({ issues: [], fees: [], baseFees: {}, upiDetails: { vpa: '', payeeName: '' } })
 function servicesFrom(value: unknown): Services {
   if (!value || typeof value !== 'object') return empty()
   const data = value as Partial<Services>
@@ -23,6 +24,9 @@ function servicesFrom(value: unknown): Services {
     fees: Array.isArray(data.fees) ? data.fees : [],
     baseFees: data.baseFees && typeof data.baseFees === 'object' ? data.baseFees : {},
     receiptAssets: data.receiptAssets && typeof data.receiptAssets === 'object' ? data.receiptAssets : {},
+    upiDetails: data.upiDetails && typeof data.upiDetails === 'object'
+      ? { vpa: text(data.upiDetails.vpa, 160), payeeName: text(data.upiDetails.payeeName, 100) }
+      : { vpa: '', payeeName: '' },
   }
 }
 function feeScheduleMonths(doj: unknown): string[] {
@@ -85,6 +89,7 @@ async function handleGET() {
     fees: account.role === 'student' ? services.fees.filter(f => f.studentAdm === account.loginId) : account.role === 'librarian' ? services.fees.filter(f => f.issueId) : account.role === 'teacher' ? services.fees.filter(f => teacherAdmissions.has(f.studentAdm)) : services.fees,
     baseFees: account.role === 'accountant' || account.role === 'principal' ? services.baseFees : {},
     receiptAssets: ['student', 'accountant', 'principal'].includes(account.role) ? services.receiptAssets ?? {} : {},
+    upiDetails: ['student', 'accountant', 'principal'].includes(account.role) ? services.upiDetails ?? { vpa: '', payeeName: '' } : {},
     students,
     staff: staff.filter(a => ['librarian', 'accountant'].includes(a.role)),
   }, { headers: { 'Cache-Control': 'no-store' } })
@@ -189,6 +194,17 @@ async function handlePOST(request: Request) {
           principalSignatureUrl: safeUrl(assets.principalSignatureUrl),
           accountantSignatureUrl: safeUrl(assets.accountantSignatureUrl),
           headOfSchoolSignatureUrl: safeUrl(assets.headOfSchoolSignatureUrl),
+        }
+        if (body.upiDetails !== undefined) {
+          if (role !== 'accountant' && role !== 'principal') throw new Error('Only the accountant can update school UPI details.')
+          const upi = body.upiDetails && typeof body.upiDetails === 'object' ? body.upiDetails as Record<string, unknown> : {}
+          const vpa = typeof upi.vpa === 'string' ? upi.vpa.trim() : ''
+          const payeeName = typeof upi.payeeName === 'string' ? upi.payeeName.trim() : ''
+          const validVpa = /^[A-Za-z0-9][A-Za-z0-9._-]{1,159}@[A-Za-z0-9][A-Za-z0-9.-]{0,62}$/.test(vpa)
+          if (vpa.length > 160 || payeeName.length > 100 || Boolean(vpa) !== Boolean(payeeName) || (vpa && (!validVpa || !payeeName))) {
+            throw new Error('Enter a valid school UPI ID and payee name, or leave both blank to disable UPI payments.')
+          }
+          services.upiDetails = { vpa, payeeName }
         }
       } else if (action === 'record-payment' && role === 'accountant') {
         const fee = services.fees.find(item => item.id === body.id)
