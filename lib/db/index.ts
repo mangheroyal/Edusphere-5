@@ -11,14 +11,12 @@ const runtimeGlobal = globalThis as PortalGlobal
 let pool: Pool
 let db: ReturnType<typeof drizzle>
 
-const databaseUrl = process.env.DATABASE_URL ?? process.env.POSTGRES_URL ?? process.env.POSTGRES_PRISMA_URL
-
-if (databaseUrl) {
+if (process.env.DATABASE_URL) {
   try {
     pool =
       runtimeGlobal.portalDbPool ??
       new Pool({
-        connectionString: databaseUrl,
+        connectionString: process.env.DATABASE_URL,
         max: 10,
       })
     if (process.env.NODE_ENV !== 'production') runtimeGlobal.portalDbPool = pool

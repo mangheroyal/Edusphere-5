@@ -33,7 +33,7 @@ async function extraAction(body) {
   await loadExtras();
 }
 const _fxLoadServices = loadServices;
-loadServices = async function (options) { await _fxLoadServices(options); await loadExtras(); };
+loadServices = async function () { await _fxLoadServices(); await loadExtras(); };
 
 async function fxUpload(files) {
   const uploaded = [];
@@ -248,7 +248,6 @@ renderPortalActiveView = function (school) {
     const targetAdm = inspectedStudentAdm || (inspectedProfile?.role === 'student' ? inspectedProfile.id : userId);
     const student = fxStudentOf(targetAdm);
     if (student) {
-      if (activeView === 'tests') return renderOnlineTestsPage(false);
       if (activeView === 'classwork') return renderSyllabusPage(student.classId, false, 'student');
       if (activeView === 'leave') return renderStudentLeaveView(student);
       if (activeView === 'van') return renderStudentVanView(student);
@@ -259,7 +258,6 @@ renderPortalActiveView = function (school) {
   } else if (effectiveRole === 'accountant' && activeView === 'receipt-tools') {
     return renderReceiptTools();
   } else if (effectiveRole === 'teacher') {
-    if (activeView === 'teacher-tests') return renderOnlineTestsPage(true);
     if (activeView === 'teacher-classwork') return renderTeacherClasswork();
     if (activeView === 'teacher-leaves') return renderLeaveInbox();
     if (activeView === 'teacher-van') return renderVanManager();
@@ -277,87 +275,6 @@ renderPortalActiveView = function (school) {
   return _fxActiveView(school);
 };
 
-// Online tests
-function fxOnlineTestCard(test, teacher) {
-  const attempts = extras.testAttempts || [];
-  const attempt = !teacher && attempts.find(item => item.testId === test.id);
-  const details = test.type === 'mcq' ? `${(test.questions || []).length} questions` : 'External test';
-  const action = teacher
-    ? `<span class="es-badge">Published</span>`
-    : attempt
-      ? `<span class="es-badge">${Number(attempt.score)}/${Number(attempt.total)} submitted</span>`
-      : test.type === 'link'
-        ? `<a class="es-chip" href="${h(test.url)}" target="_blank" rel="noopener noreferrer">Open test</a>`
-        : `<button type="button" class="es-chip" onclick="fxStartOnlineTest('${h(test.id)}')">Start test</button>`;
-  return `<article class="es-row"><span class="es-row__icon"><i data-lucide="${test.type === 'mcq' ? 'list-checks' : 'external-link'}" class="w-5 h-5" aria-hidden="true"></i></span><div class="min-w-0 flex-1"><p class="es-row__title truncate">${h(test.title)}</p><p class="es-row__sub">${h(details)}</p></div>${action}</article>`;
-}
-function fxOnlineTestPanel(teacher, classId) {
-  const tests = (extras.onlineTests || []).filter(test => !classId || test.classId === classId).slice(0, 5);
-  const list = tests.length ? tests.map(test => fxOnlineTestCard(test, teacher)).join('') : '<p class="es-empty">No online tests have been published yet.</p>';
-  const action = teacher
-    ? `<button type="button" class="es-chip" onclick="navigatePortal('teacher-tests')">Manage tests</button>`
-    : `<button type="button" class="es-chip" onclick="navigatePortal('tests')">View all</button>`;
-  return esPanel('Online Tests', list, action);
-}
-function fxOnlineTestQuestionEditor(index) {
-  return `<fieldset class="online-test-question rounded-2xl border border-[color:var(--es-line)] p-3"><legend class="px-1 text-xs font-extrabold">Question ${index + 1}</legend><div class="flex flex-col gap-2"><label class="fx-label">Question text<input name="prompt" maxlength="500" required class="fx-input" placeholder="Enter the question"></label><div class="grid grid-cols-1 gap-2 sm:grid-cols-2">${['A', 'B', 'C', 'D'].map((label, option) => `<label class="fx-label">Option ${label}<input name="option${option}" maxlength="200" required class="fx-input" placeholder="Option ${label}"></label>`).join('')}</div><label class="fx-label">Correct answer<select name="correctIndex" required class="fx-input">${['A', 'B', 'C', 'D'].map((label, option) => `<option value="${option}">Option ${label}</option>`).join('')}</select></label></div></fieldset>`;
-}
-function fxAddOnlineTestQuestion() {
-  const list = document.getElementById('online-test-questions');
-  if (!list || list.children.length >= 20) return;
-  list.insertAdjacentHTML('beforeend', fxOnlineTestQuestionEditor(list.children.length));
-}
-function fxToggleOnlineTestFields(select) {
-  const isMcq = select.value === 'mcq';
-  document.getElementById('online-test-link-fields')?.classList.toggle('hidden', isMcq);
-  document.getElementById('online-test-mcq-fields')?.classList.toggle('hidden', !isMcq);
-}
-function renderOnlineTestsPage(teacher) {
-  const tests = extras.onlineTests || [];
-  const testForm = teacher ? `<form onsubmit="fxCreateOnlineTest(event)" class="${fxCard}"><h2 class="text-sm font-extrabold">Create a test</h2><label class="fx-label" for="online-test-title">Test title<input id="online-test-title" name="title" maxlength="100" required class="fx-input" placeholder="e.g. Fractions practice"></label><label class="fx-label" for="online-test-type">Test format<select id="online-test-type" name="type" class="fx-input" onchange="fxToggleOnlineTestFields(this)"><option value="link">Add a test link</option><option value="mcq">Create multiple-choice questions</option></select></label><div id="online-test-link-fields"><label class="fx-label" for="online-test-url">Test link<input id="online-test-url" name="url" type="url" maxlength="600" class="fx-input" placeholder="https://"></label></div><div id="online-test-mcq-fields" class="hidden flex-col gap-3"><div id="online-test-questions" class="flex flex-col gap-3">${fxOnlineTestQuestionEditor(0)}</div><button type="button" class="es-chip self-start" onclick="fxAddOnlineTestQuestion()">Add question</button></div><button type="submit" class="fx-btn w-full">Publish test to my class</button></form>` : '';
-  const list = tests.length ? tests.map(test => fxOnlineTestCard(test, teacher)).join('') : '<p class="es-empty">No online tests have been published yet.</p>';
-  return `<div class="space-y-4 animate-in">${fxBack(teacher ? 'Teacher Dashboard' : 'Student Dashboard')}${fxHero('Online Tests', teacher ? `${tests.length} tests for your assigned class` : 'Tests published for your class', 'file-check-2')}${testForm}<section class="es-card p-4"><h2 class="es-section-title mb-3">${teacher ? 'Published tests' : 'Available tests'}</h2><div class="divide-y divide-[color:var(--es-line)]">${list}</div></section></div>`;
-}
-function fxStartOnlineTest(testId) {
-  const test = (extras.onlineTests || []).find(item => item.id === testId && item.type === 'mcq');
-  if (!test || !Array.isArray(test.questions) || !test.questions.length) return;
-  const questions = test.questions.map((question, index) => `<fieldset class="rounded-2xl border border-[color:var(--es-line)] p-3"><legend class="px-1 text-xs font-extrabold">Question ${index + 1}</legend><p class="mb-2 text-sm font-semibold">${h(question.prompt)}</p><div class="flex flex-col gap-2">${(question.options || []).map((option, optionIndex) => `<label class="flex items-start gap-2 text-xs"><input type="radio" name="online-answer-${index}" value="${optionIndex}" ${optionIndex === 0 ? 'required' : ''}><span>${h(option)}</span></label>`).join('')}</div></fieldset>`).join('');
-  openModal(`<form onsubmit="fxSubmitOnlineTest(event, '${h(test.id)}')" class="flex max-h-[88vh] flex-col gap-3 overflow-y-auto p-4"><h2 class="text-base font-extrabold">${h(test.title)}</h2><p class="text-xs text-[color:var(--es-ink-soft)]">${questions.length} multiple-choice questions</p>${questions}<button type="submit" class="fx-btn w-full">Submit answers</button><button type="button" onclick="closeModal()" class="es-chip justify-center">Cancel</button></form>`);
-}
-async function fxSubmitOnlineTest(event, testId) {
-  event.preventDefault();
-  const form = event.currentTarget;
-  const test = (extras.onlineTests || []).find(item => item.id === testId);
-  const answers = test?.questions?.map((_, index) => Number(form.querySelector(`input[name="online-answer-${index}"]:checked`)?.value));
-  if (!answers || answers.some(answer => !Number.isInteger(answer))) { showToast('Answer every question before submitting.', 'error'); return; }
-  const submit = form.querySelector('button[type="submit"]');
-  submit.disabled = true;
-  try {
-    await extraAction({ action: 'submit-online-test', testId, answers });
-    const attempt = (extras.testAttempts || []).find(item => item.testId === testId);
-    closeModal();
-    render();
-    showToast(attempt ? `Test submitted: ${attempt.score}/${attempt.total}.` : 'Test submitted.', 'success');
-  } catch (error) { showToast(error.message, 'error'); submit.disabled = false; }
-}
-async function fxCreateOnlineTest(event) {
-  event.preventDefault();
-  const form = event.currentTarget;
-  const type = form.elements.type.value;
-  const questions = type === 'mcq' ? [...form.querySelectorAll('.online-test-question')].map(question => ({
-    prompt: question.elements.prompt.value,
-    options: [0, 1, 2, 3].map(index => question.elements[`option${index}`].value),
-    correctIndex: Number(question.elements.correctIndex.value),
-  })) : [];
-  const submit = form.querySelector('button[type="submit"]');
-  submit.disabled = true;
-  try {
-    await extraAction({ action: 'create-online-test', title: form.elements.title.value, type, url: form.elements.url.value, questions });
-    render();
-    showToast('Test published for your class.', 'success');
-  } catch (error) { showToast(error.message, 'error'); submit.disabled = false; }
-}
-
 // dashboard add-ons
 function fxStudentVisibleFeeMonths(now = new Date()) {
   return new Set([-1, 0, 1].map(offset => fxMonthKey(now.getFullYear(), now.getMonth() + offset)));
@@ -373,7 +290,7 @@ renderStudentDashboardView = function (school, student) {
   const visible = { ...student, dueAmount: `INR ${pendingFees.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, exams: (student.exams || []).filter(e => e.published !== false) };
   const teacher = state.db.teachers.find(t => t.schoolId === school.id && t.assignedClassId === student.classId);
   let html = _fxStudentDash(school, visible);
-  const studentQuickAccess = `<section aria-label="Quick access"><div class="es-tiles">
+  const studentQuickAccess = `<section aria-labelledby="student-quick-access-title"><h2 id="student-quick-access-title" class="es-section-title">Quick access</h2><div class="es-tiles">
     ${esTile({ title: 'Results', icon: 'trophy', tone: 'teal', onclick: "navigatePortal('results')" })}
     ${esTile({ title: 'Library', icon: 'library', tone: 'purple', onclick: "navigatePortal('library')" })}
     ${esTile({ title: 'Syllabus Tracker', icon: 'book-marked', tone: 'blue', onclick: "navigatePortal('classwork')" })}
@@ -387,7 +304,6 @@ renderStudentDashboardView = function (school, student) {
     : '<p class="es-empty">No new notifications.</p>';
   return fxAppend(html,
     esPanel('Homework', esAssignmentList(4, false, student.classId), `<button type="button" class="es-chip" onclick="navigatePortal('assignments')">View all</button>`)
-    + fxOnlineTestPanel(false, student.classId)
     + esPanel('Notifications', notificationRows, `<button type="button" class="es-chip" onclick="navigatePortal('notices')">View all</button>`)
     + (teacher ? esPanel('My Class Teacher', `<div class="es-row"><span class="es-row__icon"><i data-lucide="user-round" class="w-5 h-5"></i></span><div class="min-w-0 flex-1"><p class="es-row__title truncate">${h(teacher.name)}</p><p class="es-row__sub truncate">${h(student.studentClass)} &bull; ${h(teacher.subject || 'Class teacher')}</p></div></div>`) : ''));
 };
@@ -407,7 +323,7 @@ renderTeacherDashboardView = function (school, teacher) {
     ${esTile({ title: 'Upload Today\'s Work', icon: 'upload', tone: 'yellow', onclick: 'openPublishAssignmentModal()' })}
     ${esTile({ title: 'Manage Students', icon: 'users', tone: 'purple', onclick: "navigatePortal('teacher-students')" })}
   </div></section>`;
-  return fxAppend(_fxTeacherDash(school, teacher), esPanel("Today's Duties", dutyContent) + quickAccess + fxOnlineTestPanel(true, teacher.assignedClassId));
+  return fxAppend(_fxTeacherDash(school, teacher), esPanel("Today's Duties", dutyContent) + quickAccess);
 };
 const _fxPrincipalDash = renderPrincipalDashboardView;
 renderPrincipalDashboardView = function (school) {
@@ -571,9 +487,7 @@ renderTeacherAttendanceView = function (school, teacher) {
   const submitted = (extras.attendanceSubmissions || []).some(item => item.classId === classId && item.date === date && item.subjectCode === subject);
   if (date !== toLocalDateStr()) return html;
   if (submitted) return html.replace('Today (Open)', 'Submitted & Locked').replace(/<button(?![^>]*\bdisabled)([^>]*onclick="markStudentSubjectAttendance)/g, '<button disabled$1');
-  const absentStudents = students.filter(student => student.subjectAttendance?.[subject]?.[date] === 'absent');
-  const alertOptions = absentStudents.length ? `<div class="es-card p-3 space-y-3" aria-label="Absence alerts"><label class="flex items-start gap-3 text-xs font-bold"><input id="fx-notify-absences" type="checkbox" checked onchange="fxToggleAbsenceOptions(this)" class="mt-0.5 h-4 w-4 accent-teal-700"><span>Send an in-app alert to students marked absent</span></label><div id="fx-absence-options" class="grid grid-cols-1 gap-2 border-t border-[color:var(--es-line)] pt-3 sm:grid-cols-2">${absentStudents.map(student => `<label class="flex items-center gap-2 text-xs"><input type="checkbox" name="fx-absence-recipient" value="${h(student.adm)}" checked class="h-4 w-4 accent-teal-700"><span>${h(student.name)} <span class="text-[color:var(--es-ink-soft)]">(${h(student.adm)})</span></span></label>`).join('')}</div></div>` : '';
-  return fxAppend(html, `${alertOptions}<button type="button" onclick="fxSubmitAttendance('${h(classId)}','${h(subject)}','${h(date)}')" class="fx-btn w-full">Submit attendance${absentStudents.length ? ' and send alerts' : ''}</button>`);
+  return fxAppend(html, `<button type="button" onclick="fxSubmitAttendance('${h(classId)}','${h(subject)}','${h(date)}')" class="fx-btn w-full">Submit attendance</button>`);
 };
 const _fxMarkSubjectAttendance = markStudentSubjectAttendance;
 markStudentSubjectAttendance = function (adm, code, status) {
@@ -585,21 +499,14 @@ markStudentSubjectAttendance = function (adm, code, status) {
   if ((extras.attendanceSubmissions || []).some(item => item.classId === classId && item.date === date && item.subjectCode === code)) return showToast('Submitted attendance is locked.', 'error');
   _fxMarkSubjectAttendance(adm, code, status);
 };
-function fxToggleAbsenceOptions(toggle) {
-  const options = document.getElementById('fx-absence-options');
-  if (options) options.hidden = !toggle.checked;
-}
 async function fxSubmitAttendance(classId, subjectCode, date) {
   const teacher = fxTeacherSelf();
   if (!teacher || teacher.assignedClassId !== classId || date !== toLocalDateStr()) return fxAlert('Attendance locked', 'Only today’s attendance for your assigned class can be submitted.');
   const students = getSchoolStudents(state.session.schoolId).filter(student => student.classId === classId);
   const entries = students.map(student => ({ adm: student.adm, status: student.subjectAttendance?.[subjectCode]?.[date] || '' }));
   if (!entries.length || entries.some(entry => !['present', 'absent'].includes(entry.status))) return fxAlert('Attendance incomplete', 'Mark every student present or absent before submitting.');
-  const notifyAbsentAdms = document.getElementById('fx-notify-absences')?.checked
-    ? Array.from(document.querySelectorAll('input[name="fx-absence-recipient"]:checked'), input => input.value)
-    : [];
   try {
-    await extraAction({ action: 'submit-attendance', date, classId, subjectCode, entries, notifyAbsentAdms });
+    await extraAction({ action: 'submit-attendance', date, classId, subjectCode, entries });
     render(); showToast('Attendance submitted and locked for this date.', 'success');
   } catch (error) { showToast(error.message, 'error'); }
 }
@@ -1761,8 +1668,7 @@ function fxShowNotifications() {
   const fresh = (extras.notifications || []).filter(n => !n.read && !FX.notifShown[n.id]);
   if (!fresh.length || document.getElementById('modal-root').innerHTML.trim()) return;
   fresh.forEach(n => { FX.notifShown[n.id] = true; });
-  const hasAttendanceAlert = fresh.some(notification => notification.actionType === 'attendance');
-  openModal(`<div class="p-6 space-y-3"><div class="flex items-center justify-between gap-2"><div class="flex items-center gap-2"><span class="es-stat__icon"><i data-lucide="bell" class="w-5 h-5"></i></span><h3 class="text-base font-extrabold">New for you</h3></div><button type="button" onclick="closeModal();markAllNoticesRead()" aria-label="Dismiss new updates" class="rounded-xl p-2 text-[color:var(--es-ink-soft)] hover:bg-slate-100"><i data-lucide="x" class="w-4 h-4"></i></button></div>${fresh.map(n => `<div class="es-card p-3"><p class="text-[13px] font-extrabold">${h(n.title)}</p><p class="text-[12px] text-[color:var(--es-ink-soft)] mt-0.5">${h(n.body)}</p></div>`).join('')}${hasAttendanceAlert ? '<button type="button" class="fx-btn w-full" onclick="closeModal();markAllNoticesRead();navigatePortal(\'attendance\')">Review attendance</button>' : ''}<button type="button" class="fx-btn w-full" onclick="closeModal();markAllNoticesRead()">OK</button></div>`);
+  openModal(`<div class="p-6 space-y-3"><div class="flex items-center justify-between gap-2"><div class="flex items-center gap-2"><span class="es-stat__icon"><i data-lucide="bell" class="w-5 h-5"></i></span><h3 class="text-base font-extrabold">New for you</h3></div><button type="button" onclick="closeModal();markAllNoticesRead()" aria-label="Dismiss new updates" class="rounded-xl p-2 text-[color:var(--es-ink-soft)] hover:bg-slate-100"><i data-lucide="x" class="w-4 h-4"></i></button></div>${fresh.map(n => `<div class="es-card p-3"><p class="text-[13px] font-extrabold">${h(n.title)}</p><p class="text-[12px] text-[color:var(--es-ink-soft)] mt-0.5">${h(n.body)}</p></div>`).join('')}<button type="button" class="fx-btn w-full" onclick="closeModal();markAllNoticesRead()">OK</button></div>`);
 }
 
 function renderStudentQuickAccessPage(student) {
@@ -1798,31 +1704,3 @@ render = function (fromHistory) {
   try { fxLockLeaveButtons(); fxShowNotifications(); } catch (error) { /* decorative hooks must never break rendering */ }
 };
 if (state.screen === 'portal' && !state.booting) loadExtras().then(() => render());
-
-let fxDashboardRefreshInFlight = false;
-async function fxRefreshDashboardData() {
-  const session = state.session;
-  if (fxDashboardRefreshInFlight || document.visibilityState !== 'visible' || state.screen !== 'portal' || !session || session.activeView !== 'dashboard' || session.mustChangePassword || document.getElementById('modal-root')?.innerHTML.trim()) return;
-  fxDashboardRefreshInFlight = true;
-  const scrollTop = document.getElementById('portal-main-scroll')?.scrollTop || 0;
-  const before = JSON.stringify({ data: state.db, fees: serviceData.fees, attendance: extras.attendanceSubmissions, notifications: extras.notifications });
-  try {
-    const response = await fetch('/api/portal-data', { cache: 'no-store' });
-    if (!response.ok) return;
-    const result = await response.json();
-    if (!result.data || state.session !== session) return;
-    state.db = result.data;
-    await loadServices({ silent: true });
-    if (state.session !== session) return;
-    const after = JSON.stringify({ data: state.db, fees: serviceData.fees, attendance: extras.attendanceSubmissions, notifications: extras.notifications });
-    if (before !== after) {
-      render();
-      document.getElementById('portal-main-scroll')?.scrollTo({ top: scrollTop });
-    }
-  } catch { /* The next scheduled refresh retries transient connectivity errors. */ }
-  finally { fxDashboardRefreshInFlight = false; }
-}
-setInterval(fxRefreshDashboardData, 5000);
-document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible') fxRefreshDashboardData();
-});

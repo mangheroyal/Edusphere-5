@@ -6,11 +6,11 @@
  */
 const ROLE_ROUTES = {
   student: {
-    dashboard: 'dashboard', assignments: 'homework', tests: 'tests', attendance: 'attendance', 'subject-calendar': 'attendance/calendar',
+    dashboard: 'dashboard', assignments: 'homework', attendance: 'attendance', 'subject-calendar': 'attendance/calendar',
     timetable: 'timetable', results: 'results', fees: 'fees', library: 'library', notices: 'notices', messages: 'messages', profile: 'profile'
   },
   teacher: {
-    dashboard: 'dashboard', 'teacher-assignments': 'homework', 'teacher-tests': 'tests', 'teacher-lectures': 'lectures', 'teacher-attendance': 'attendance',
+    dashboard: 'dashboard', 'teacher-assignments': 'homework', 'teacher-lectures': 'lectures', 'teacher-attendance': 'attendance',
     'teacher-students': 'students', 'teacher-results': 'results', notices: 'notices', messages: 'messages', settings: 'settings'
   },
   principal: {
@@ -26,14 +26,14 @@ const PORTAL_NAV = {
   student: {
     tabs: [
       ['dashboard', 'Dashboard', 'house', ['dashboard']],
-      ['assignments', 'Academics', 'graduation-cap', ['assignments', 'tests', 'attendance', 'subject-calendar', 'timetable', 'results']],
+      ['assignments', 'Academics', 'graduation-cap', ['assignments', 'attendance', 'subject-calendar', 'timetable', 'results']],
       ['fees', 'Fees', 'wallet', ['fees']],
       ['library', 'Library', 'library', ['library']],
       ['profile', 'Profile', 'user-round', ['profile']]
     ],
     drawer: [
       ['dashboard', 'Dashboard', 'layout-grid'], ['assignments', 'Homework & Assignments', 'notebook-pen'],
-      ['tests', 'Online Tests', 'file-check-2'], ['attendance', 'Attendance', 'calendar-check-2'], ['timetable', 'Class Timetable', 'calendar-days'],
+      ['attendance', 'Attendance', 'calendar-check-2'], ['timetable', 'Class Timetable', 'calendar-days'],
       ['results', 'Exam Results', 'award'], ['fees', 'Fee Payments', 'wallet'], ['library', 'Library', 'library'],
       ['notices', 'Notices & Circulars', 'megaphone'], ['messages', 'Class Messages', 'messages-square'], ['profile', 'Student Profile', 'id-card']
     ],
@@ -42,14 +42,14 @@ const PORTAL_NAV = {
   teacher: {
     tabs: [
       ['dashboard', 'Dashboard', 'house', ['dashboard']],
-      ['teacher-assignments', 'Academics', 'graduation-cap', ['teacher-assignments', 'teacher-tests', 'teacher-lectures', 'teacher-attendance', 'teacher-results']],
+      ['teacher-assignments', 'Academics', 'graduation-cap', ['teacher-assignments', 'teacher-lectures', 'teacher-attendance', 'teacher-results']],
       ['teacher-students', 'Students', 'users', ['teacher-students']],
       ['notices', 'Notices', 'megaphone', ['notices']],
       ['settings', 'Profile', 'user-round', ['settings']]
     ],
     drawer: [
       ['dashboard', 'Dashboard', 'layout-grid'], ['teacher-assignments', 'Homework & Assignments', 'notebook-pen'],
-      ['teacher-tests', 'Online Tests', 'file-check-2'], ['teacher-lectures', 'Lectures & Schedule', 'clock'], ['teacher-attendance', 'Attendance Register', 'calendar-check-2'],
+      ['teacher-lectures', 'Lectures & Schedule', 'clock'], ['teacher-attendance', 'Attendance Register', 'calendar-check-2'],
       ['teacher-students', 'Students Directory', 'users'], ['teacher-results', 'Results & Marks', 'file-spreadsheet'],
       ['notices', 'Notices & Circulars', 'megaphone'], ['messages', 'Class Messages', 'messages-square'], ['settings', 'Password Settings', 'settings']
     ],
