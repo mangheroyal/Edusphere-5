@@ -203,7 +203,7 @@ function renderTeacherDashboardView(school, teacher) {
   const cls = getSchoolClasses(school.id).find(c => c.id === teacher.assignedClassId);
   const att = esClassAttendanceToday(students, todayStr);
   const next = esNextLecture(lectures);
-  const today = lectures.filter(l => l.day === esWeekdayName()).sort((a, b) => a.start24.localeCompare(b.start24));
+  const todayDuties = (extras.duties || []).filter(d => (!d.teacherId || d.teacherId === teacher.id) && (!d.date || d.date === todayStr));
   const selfStatus = (teacher.selfAttendance && teacher.selfAttendance[todayStr]) || null;
   const published = getTeacherAssignments().filter(a => !teacher.assignedClassId || a.classId === teacher.assignedClassId).length;
   const unread = getUnreadNoticeCount();
@@ -225,7 +225,8 @@ function renderTeacherDashboardView(school, teacher) {
       </div>
     </section>
 
-    ${esPanel("Today's Schedule", today.length ? today.map(l => { const st = esLectureStatusInfo(l.start24, l.end24); return `<div class="es-row"><span class="es-time">${formatTime12h(l.start24)}</span><span class="es-dot"></span><div class="min-w-0 flex-1"><p class="es-row__title truncate">${escapeHtml(l.name)}</p><p class="es-row__sub">${escapeHtml(l.room)}</p></div><span class="${st.cls} shrink-0" data-live-lecture-start="${escapeHtml(l.start24 || '')}" data-live-lecture-end="${escapeHtml(l.end24 || '')}">${escapeHtml(st.label)}</span></div>`; }).join('') : '<p class="es-empty">No lectures today.</p>', `<button class="es-chip" onclick="navigatePortal('teacher-lectures')">Details</button>`)}
+    <!-- teacher-quick-access -->
+    ${esPanel("Today's Duties", todayDuties.length ? todayDuties.map(d => `<div class="es-row"><span class="es-row__icon"><i data-lucide="clipboard-check" class="w-5 h-5" aria-hidden="true"></i></span><div class="min-w-0 flex-1"><p class="es-row__title truncate">${escapeHtml(d.title || 'Assigned duty')}</p><p class="es-row__sub truncate">${d.startTime ? formatTime12h(d.startTime) : 'Today'}${d.endTime ? ` - ${formatTime12h(d.endTime)}` : ''} &bull; Assigned by ${escapeHtml(d.assignedByName || 'Administration')}</p></div><span class="es-badge">Duty</span></div>`).join('') : '<p class="es-empty">No duties assigned for today.</p>')}
     ${esPanel('Recent Homework', esAssignmentList(3, false), `<button class="es-chip" onclick="navigatePortal('teacher-assignments')">View all</button>`)}
   </div>`;
 }

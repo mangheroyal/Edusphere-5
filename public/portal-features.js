@@ -304,21 +304,13 @@ renderStudentDashboardView = function (school, student) {
 };
 const _fxTeacherDash = renderTeacherDashboardView;
 renderTeacherDashboardView = function (school, teacher) {
-  const today = toLocalDateStr();
-  const duties = (extras.classwork || []).filter(item => item.classId === teacher.assignedClassId && item.date === today);
-  const dutyContent = duties.length ? duties.map(item => `<div class="es-row"><span class="es-row__icon"><i data-lucide="clipboard-list" class="w-5 h-5"></i></span><div class="min-w-0 flex-1"><p class="es-row__title truncate">${h(item.subject || 'Class duty')}</p><p class="es-row__sub truncate">${h(item.text || (item.pdfs?.length ? 'PDF attached' : 'Photo attached'))}</p></div><button class="es-chip" onclick="fxOpenDay('${h(today)}')">View</button></div>`).join('') : '<p class="es-empty">No duties posted for today.</p>';
-  const quickAccess = `<section aria-labelledby="teacher-quick-access-title"><h2 id="teacher-quick-access-title" class="es-section-title">Quick access</h2><div class="es-tiles">
+  const quickAccess = `<section aria-label="Teacher quick access"><div class="es-tiles">
     ${esTile({ title: 'Today\'s Work', icon: 'book-marked', tone: 'teal', onclick: "navigatePortal('teacher-classwork')" })}
     ${esTile({ title: 'Leave Requests', icon: 'calendar-off', tone: 'blue', onclick: "navigatePortal('teacher-leaves')" })}
     ${esTile({ title: 'Weekly timetable', icon: 'calendar-days', tone: 'yellow', onclick: "navigatePortal('teacher-weekly')" })}
-    ${esTile({ title: 'Fee verification', icon: 'wallet', tone: 'purple', onclick: "navigatePortal('teacher-fees')" })}
-    ${esTile({ title: 'Van & Transport', icon: 'bus', tone: 'purple', onclick: "navigatePortal('teacher-van')" })}
-    ${esTile({ title: 'Take Attendance', icon: 'clipboard-check', tone: 'teal', onclick: "navigatePortal('teacher-attendance')" })}
-    ${esTile({ title: 'Gradebook', icon: 'trophy', tone: 'blue', onclick: "navigatePortal('teacher-results')" })}
-    ${esTile({ title: 'Upload Today\'s Work', icon: 'upload', tone: 'yellow', onclick: 'openPublishAssignmentModal()' })}
-    ${esTile({ title: 'Manage Students', icon: 'users', tone: 'purple', onclick: "navigatePortal('teacher-students')" })}
+    <a href="/teacher/shortcuts" class="es-tile es-tile--purple" aria-label="Open all teacher shortcuts"><span class="es-tile__icon"><i data-lucide="ellipsis" class="w-5 h-5" aria-hidden="true"></i></span><span><span class="es-tile__title block">More</span></span></a>
   </div></section>`;
-  return fxAppend(_fxTeacherDash(school, teacher), esPanel("Today's Duties", dutyContent) + quickAccess);
+  return _fxTeacherDash(school, teacher).replace('<!-- teacher-quick-access -->', quickAccess);
 };
 const _fxPrincipalDash = renderPrincipalDashboardView;
 renderPrincipalDashboardView = function (school) {
@@ -1700,6 +1692,17 @@ function fxShowNotifications() {
   openModal(`<div class="p-6 space-y-3"><div class="flex items-center justify-between gap-2"><div class="flex items-center gap-2"><span class="es-stat__icon"><i data-lucide="bell" class="w-5 h-5"></i></span><h3 class="text-base font-extrabold">New for you</h3></div><button type="button" onclick="closeModal();markAllNoticesRead()" aria-label="Dismiss new updates" class="rounded-xl p-2 text-[color:var(--es-ink-soft)] hover:bg-slate-100"><i data-lucide="x" class="w-4 h-4"></i></button></div>${fresh.map(n => `<div class="es-card p-3"><p class="text-[13px] font-extrabold">${h(n.title)}</p><p class="text-[12px] text-[color:var(--es-ink-soft)] mt-0.5">${h(n.body)}</p></div>`).join('')}<button type="button" class="fx-btn w-full" onclick="closeModal();markAllNoticesRead()">OK</button></div>`);
 }
 
+function renderTeacherQuickAccessPage() {
+  return `<div class="space-y-4 animate-in"><a href="/teacher/dashboard" class="es-chip inline-flex">Teacher Dashboard</a>${fxHero('Teacher shortcuts', 'More tools for your classroom', 'grid-2x2')}<section aria-label="More teacher shortcuts" class="es-tiles">
+    ${esTile({ title: 'Fee verification', icon: 'wallet', tone: 'purple', onclick: "navigatePortal('teacher-fees')" })}
+    ${esTile({ title: 'Van & Transport', icon: 'bus', tone: 'purple', onclick: "navigatePortal('teacher-van')" })}
+    ${esTile({ title: 'Take Attendance', icon: 'clipboard-check', tone: 'teal', onclick: "navigatePortal('teacher-attendance')" })}
+    ${esTile({ title: 'Gradebook', icon: 'trophy', tone: 'blue', onclick: "navigatePortal('teacher-results')" })}
+    ${esTile({ title: 'Upload Today\'s Work', icon: 'upload', tone: 'yellow', onclick: 'openPublishAssignmentModal()' })}
+    ${esTile({ title: 'Manage Students', icon: 'users', tone: 'purple', onclick: "navigatePortal('teacher-students')" })}
+  </section></div>`;
+}
+
 function renderStudentQuickAccessPage(student) {
   const upcomingHomework = getTeacherAssignments().filter(assignment => assignmentDaysLeft(assignment.dueDate) >= 0 && assignment.classId === student.classId).length;
   return `<div class="space-y-4 animate-in">${fxBack()}${fxHero('Quick access', 'All student shortcuts in one place', 'grid-2x2')}<section aria-label="All quick access buttons" class="es-tiles">
@@ -1718,6 +1721,7 @@ const _fxRenderPortalActiveView = renderPortalActiveView;
 renderPortalActiveView = function (school) {
   const { role, userId, inspectedStudentAdm, inspectedProfile, activeView } = state.session;
   const effectiveRole = inspectedStudentAdm ? 'student' : (inspectedProfile?.role || role);
+  if (activeView === 'teacher-more' && effectiveRole === 'teacher') return renderTeacherQuickAccessPage();
   if (activeView === 'student-more' && effectiveRole === 'student') {
     const targetAdm = inspectedStudentAdm || (inspectedProfile?.role === 'student' ? inspectedProfile.id : userId);
     const student = state.db.students.find(item => item.schoolId === school.id && item.adm === targetAdm);

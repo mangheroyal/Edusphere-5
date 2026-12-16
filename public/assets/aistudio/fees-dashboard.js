@@ -1,3 +1,5 @@
+import { mapPortalFeesToMonths } from './fees-ledger.mjs'
+
 export function mountFeesDashboard(root, admissionNumber = '') {
   const getById = (id) => root.querySelector('#' + id);
 
@@ -12,66 +14,11 @@ export function mountFeesDashboard(root, admissionNumber = '') {
       return new Date(y, m - 1, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
     }
 
-    function buildDefaultMonths() {
-      const prevKey = monthKeyFromOffset(-1); // November 2026
-      const currKey = monthKeyFromOffset(0);  // December 2026
-      const nextKey = monthKeyFromOffset(1);  // January 2027
-
-      return [
-        {
-          key: prevKey,
-          monthName: formatMonthLabel(prevKey),
-          dueDate: `${formatMonthLabel(prevKey).split(' ')[0]} 10, ${prevKey.slice(0, 4)}`,
-          paid: true,
-          txnId: 'RC-20261106-1001',
-          paymentDate: 'Nov 06, 2026',
-          paymentMethod: 'UPI (GPay / PhonePe / Paytm)',
-          items: [
-            { name: 'Admission Charges', note: 'Annual Admission & Registration Charges', amount: 1500, icon: 'fa-id-card' },
-            { name: 'Tuition Fee', note: 'Monthly Classroom Tuition', amount: 2500, icon: 'fa-book-open' },
-            { name: 'Smart Class Charges', note: 'Smart Board & Digital Content Fee', amount: 800, icon: 'fa-display' },
-            { name: 'Van / Transport', note: 'School Van Route R-04', amount: 700, icon: 'fa-bus' }
-          ]
-        },
-        {
-          key: currKey,
-          monthName: formatMonthLabel(currKey),
-          dueDate: `${formatMonthLabel(currKey).split(' ')[0]} 15, ${currKey.slice(0, 4)}`,
-          paid: false,
-          txnId: '',
-          paymentDate: '',
-          paymentMethod: 'UPI (GPay / PhonePe / Paytm)',
-          items: [
-            { name: 'Tuition Fee', note: 'Monthly Classroom Tuition', amount: 2500, icon: 'fa-book-open' },
-            { name: 'Smart Class Charges', note: 'Smart Board & Digital Content Fee', amount: 800, icon: 'fa-display' },
-            { name: 'Library & Science Lab', note: 'Lab Equipment & Library Access', amount: 500, icon: 'fa-flask' },
-            { name: 'Van / Transport', note: 'School Van Route R-04', amount: 700, icon: 'fa-bus' }
-          ]
-        },
-        {
-          key: nextKey,
-          monthName: formatMonthLabel(nextKey),
-          dueDate: `${formatMonthLabel(nextKey).split(' ')[0]} 10, ${nextKey.slice(0, 4)}`,
-          paid: false,
-          upcoming: true,
-          txnId: '',
-          paymentDate: '',
-          paymentMethod: 'UPI (GPay / PhonePe / Paytm)',
-          items: [
-            { name: 'Tuition Fee', note: 'Monthly Classroom Tuition', amount: 2500, icon: 'fa-book-open' },
-            { name: 'Smart Class Charges', note: 'Smart Board & Digital Content Fee', amount: 800, icon: 'fa-display' },
-            { name: 'Exam & Activity Charges', note: 'Practical Exam & Sports Charges', amount: 600, icon: 'fa-award' },
-            { name: 'Van / Transport', note: 'School Van Route R-04', amount: 700, icon: 'fa-bus' }
-          ]
-        }
-      ];
-    }
-
     const state = {
-      student: { name: 'Aarav Kumar', className: 'Class 9', adm: '1001', schoolName: 'Bihar International' },
-      months: buildDefaultMonths(),
-      expandedMonthKey: monthKeyFromOffset(0), // Open December by default; clicking any month opens its prescription
-      selectedPaymentMethod: 'UPI (GPay / PhonePe / Paytm)'
+      student: { name: 'Student', className: '', adm: admissionNumber, schoolName: 'School' },
+      months: [],
+      expandedMonthKey: monthKeyFromOffset(0),
+      syncing: false,
     };
 
     const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -91,91 +38,63 @@ export function mountFeesDashboard(root, admissionNumber = '') {
     }
 
     async function syncFromPortalApi() {
+      if (state.syncing) return;
+      state.syncing = true;
+      const status = getById('accountant-sync-status');
       try {
-        const queryAdm = admissionNumber || new URLSearchParams(window.location.search).get('adm') || '';
+        const targetAdm = admissionNumber || new URLSearchParams(window.location.search).get('adm') || '';
+        if (!targetAdm) throw new Error('Student admission number is unavailable.');
         const [dataRes, svcRes] = await Promise.all([
           fetch('/api/portal-data', { cache: 'no-store' }),
           fetch('/api/portal-services', { cache: 'no-store' })
         ]);
-        let targetAdm = queryAdm;
+        if (!svcRes.ok) throw new Error('Accountant ledger is unavailable.');
+        const svc = await svcRes.json();
+        const ledgerFees = Array.isArray(svc.fees) ? svc.fees : [];
+        const studentFees = ledgerFees.filter((fee) => String(fee.studentAdm) === String(targetAdm));
+        const currKey = monthKeyFromOffset(0);
+        state.months = mapPortalFeesToMonths(studentFees, currKey, formatMonthLabel).map((month) => ({
+          ...month,
+          items: month.items.map((item) => ({
+            ...item,
+            icon: iconForCategory(item.name),
+          })),
+        }));
+        if (!state.months.some((month) => month.key === state.expandedMonthKey)) {
+          state.expandedMonthKey = state.months.find((month) => month.key === currKey)?.key || state.months[0]?.key || null;
+        }
         if (dataRes.ok) {
           const payload = await dataRes.json();
-          const students = payload?.data?.students || [];
-          const stu = (targetAdm ? students.find((s) => s.adm === targetAdm) : null) || students[0];
-          const sch = payload?.data?.schools?.[0];
-          if (stu) {
-            state.student.name = stu.name || state.student.name;
-            state.student.className = stu.studentClass || state.student.className;
-            state.student.adm = stu.adm || state.student.adm;
-            if (!targetAdm) targetAdm = stu.adm || '';
+          const student = (payload?.data?.students || []).find((item) => String(item.adm) === String(targetAdm));
+          const school = payload?.data?.schools?.[0];
+          if (student) {
+            state.student.name = student.name || state.student.name;
+            state.student.className = student.studentClass || state.student.className;
           }
-          if (sch?.name) {
-            state.student.schoolName = sch.name;
-          }
-          const stuEl = getById('student-label');
-          if (stuEl) stuEl.textContent = `${state.student.name} (${state.student.className} • ADM ${state.student.adm})`;
-          const subEl = getById('school-sub-label');
-          if (subEl) subEl.innerHTML = `${esc(state.student.schoolName)} &bull; Monthly Fees`;
+          if (school?.name) state.student.schoolName = school.name;
+          const studentLabel = getById('student-label');
+          if (studentLabel) studentLabel.textContent = `${state.student.name} (${state.student.className} • ADM ${targetAdm})`;
+          const schoolLabel = getById('school-sub-label');
+          if (schoolLabel) schoolLabel.textContent = `${state.student.schoolName} • Monthly Fees`;
         }
-        if (svcRes.ok) {
-          const svc = await svcRes.json();
-          const rawFees = Array.isArray(svc.fees) ? svc.fees : [];
-          const filteredFees = targetAdm ? rawFees.filter((f) => f.studentAdm === targetAdm) : rawFees;
-          if (filteredFees.length) {
-            const byMonth = new Map();
-            filteredFees.forEach((f) => {
-              const key = f.month;
-              if (!key) return;
-              if (!byMonth.has(key)) byMonth.set(key, []);
-              byMonth.get(key).push(f);
-            });
-            const currKey = monthKeyFromOffset(0);
-            const iconFor = (cat) => {
-              const c = String(cat || '').toLowerCase();
-              if (c.includes('admission')) return 'fa-id-card';
-              if (c.includes('smart')) return 'fa-display';
-              if (c.includes('van') || c.includes('transport')) return 'fa-bus';
-              if (c.includes('lab') || c.includes('library')) return 'fa-flask';
-              if (c.includes('exam') || c.includes('activity')) return 'fa-award';
-              return 'fa-book-open';
-            };
-            const merged = [...byMonth.entries()]
-              .sort(([a], [b]) => a.localeCompare(b))
-              .map(([key, items]) => {
-                const paidAll = items.every((i) => i.paid);
-                const firstPaid = items.find((i) => i.paidAt || i.receiptNo);
-                const paidDate = firstPaid?.paidAt
-                  ? new Date(firstPaid.paidAt).toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' })
-                  : '';
-                return {
-                  key,
-                  monthName: formatMonthLabel(key),
-                  dueDate: `${formatMonthLabel(key).split(' ')[0]} 15, ${key.slice(0, 4)}`,
-                  paid: paidAll,
-                  upcoming: key > currKey,
-                  txnId: firstPaid?.receiptNo || '',
-                  paymentDate: paidDate,
-                  paymentMethod: 'School Account Ledger',
-                  items: items.map((i) => ({
-                    name: i.category || i.label,
-                    note: i.label || i.category || 'School Fee',
-                    amount: Number(i.amount) || 0,
-                    icon: iconFor(i.category || i.label)
-                  }))
-                };
-              });
-            if (merged.length) {
-              state.months = merged;
-              if (!state.months.some((m) => m.key === state.expandedMonthKey)) {
-                state.expandedMonthKey = (state.months.find((m) => m.key === currKey) || state.months[0]).key;
-              }
-            }
-          }
-        }
+        state.student.adm = targetAdm;
+        if (status) status.textContent = 'Synced from the accountant ledger';
       } catch (_) {
-        // Standalone fallback already initialized
+        if (status) status.textContent = 'Unable to sync accountant ledger. Use Refresh to try again.';
+      } finally {
+        state.syncing = false;
+        renderFees();
       }
-      renderFees();
+    }
+
+    function iconForCategory(category) {
+      const value = String(category || '').toLowerCase();
+      if (value.includes('admission')) return 'fa-id-card';
+      if (value.includes('smart')) return 'fa-display';
+      if (value.includes('van') || value.includes('transport')) return 'fa-bus';
+      if (value.includes('lab') || value.includes('library')) return 'fa-flask';
+      if (value.includes('exam') || value.includes('activity')) return 'fa-award';
+      return 'fa-book-open';
     }
 
     function showToast(message, type = 'info') {
@@ -207,7 +126,7 @@ export function mountFeesDashboard(root, admissionNumber = '') {
       const monthCardsHtml = state.months.map((m) => {
         const total = monthTotal(m);
         const isOpen = state.expandedMonthKey === m.key;
-        const isCurrent = m.key === currKey;
+        const isCurrent = m.key === monthKeyFromOffset(0);
         const badgeHtml = m.paid
           ? `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200/70">Paid</span>`
           : m.upcoming
@@ -233,8 +152,8 @@ export function mountFeesDashboard(root, admissionNumber = '') {
                         <i class="fa-solid ${item.icon}"></i>
                       </span>
                       <div class="min-w-0">
-                        <p class="text-xs sm:text-sm font-bold text-slate-800 truncate">${item.name}</p>
-                        <p class="text-[11px] text-slate-400 truncate">${item.note}</p>
+                        <p class="text-xs sm:text-sm font-bold text-slate-800 truncate">${esc(item.name)}</p>
+                        <p class="text-[11px] text-slate-400 truncate">${esc(item.note)} &bull; ${item.paidAmount ? `INR ${formatINR(item.paidAmount)} recorded` : 'Unpaid in accountant ledger'}</p>
                       </div>
                     </div>
                     <span class="text-xs sm:text-sm font-extrabold text-slate-800 shrink-0">${formatINR(item.amount)}</span>
@@ -246,16 +165,9 @@ export function mountFeesDashboard(root, admissionNumber = '') {
                 </div>
               </div>
 
-              <div class="flex flex-wrap items-center justify-end gap-2.5 pt-1">
-                ${
-                  m.paid
-                    ? `<button type="button" data-fee-action="show-receipt" data-month-key="${m.key}" class="px-5 py-2.5 rounded-xl bg-fee-500 hover:bg-fee-600 text-white text-xs sm:text-sm font-bold shadow-sm flex items-center gap-2 transition active:scale-95">
-                        <i class="fa-solid fa-receipt"></i> View Official Receipt
-                      </button>`
-                    : `<button type="button" data-fee-action="open-payment" data-month-key="${m.key}" class="px-5 py-2.5 rounded-xl bg-fee-500 hover:bg-fee-600 text-white text-xs sm:text-sm font-bold shadow-sm flex items-center gap-2 transition active:scale-95">
-                        <i class="fa-solid fa-lock"></i> Pay ${m.monthName.split(' ')[0]} Fee (${formatINR(total)})
-                      </button>`
-                }
+              <div class="flex flex-wrap items-center justify-between gap-2.5 pt-1">
+                <p class="text-xs font-semibold text-slate-500">Fee status is read-only and follows the accountant ledger.</p>
+                ${m.paid && m.txnId ? `<button type="button" data-fee-action="show-receipt" data-month-key="${m.key}" class="px-4 py-2 rounded-xl bg-fee-500 hover:bg-fee-600 text-white text-xs font-bold flex items-center gap-2"><i class="fa-solid fa-receipt" aria-hidden="true"></i> View accountant receipt</button>` : ''}
               </div>
             </div>
           `
@@ -296,9 +208,7 @@ export function mountFeesDashboard(root, admissionNumber = '') {
       const paidMonths = state.months.filter((m) => m.paid);
 
       el.innerHTML = `
-        <div class="space-y-3">
-          ${monthCardsHtml}
-        </div>
+        ${state.months.length ? `<div class="space-y-3">${monthCardsHtml}</div>` : '<div class="rounded-2xl border border-slate-100 bg-white p-6 text-center text-sm font-semibold text-slate-600">No fee entries are currently recorded for this student. The accountant ledger will appear here after fees are added.</div>'}
 
         <div class="bg-white rounded-[24px] p-5 sm:p-6 shadow-fee border border-slate-100">
           <div class="flex items-center justify-between mb-4">
@@ -340,91 +250,6 @@ export function mountFeesDashboard(root, admissionNumber = '') {
           </div>
         </div>
       `;
-    }
-
-    function openPaymentModal(monthKey) {
-      const m = state.months.find((item) => item.key === monthKey);
-      if (!m) return;
-      if (m.paid) {
-        showReceiptModal(monthKey);
-        return;
-      }
-
-      const total = monthTotal(m);
-      const modal = getById('payment-modal');
-      const body = getById('payment-modal-body');
-
-      const methods = [
-        { label: 'UPI (GPay / PhonePe / Paytm)', icon: 'fa-mobile-screen-button' },
-        { label: 'Credit / Debit Card', icon: 'fa-regular fa-credit-card' },
-        { label: 'Net Banking', icon: 'fa-building-columns' }
-      ];
-
-      body.innerHTML = `
-        <div class="bg-slate-50 rounded-2xl p-4 mb-4 flex items-center justify-between border border-slate-100">
-          <div>
-            <p class="text-xs text-slate-500">Student: <strong class="text-slate-700">${state.student.name} (${state.student.className})</strong></p>
-            <p class="text-xs text-slate-500 mt-0.5">Fee Month: <strong class="text-slate-700">${m.monthName}</strong></p>
-          </div>
-          <p class="text-xl font-extrabold text-fee-600">${formatINR(total)}</p>
-        </div>
-
-        <p class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2.5">Select Payment Method</p>
-
-        <div id="payment-methods-list" class="space-y-2 mb-5">
-          ${methods.map((method, idx) => {
-            const isSelected = state.selectedPaymentMethod === method.label || (idx === 0 && !state.selectedPaymentMethod);
-            return `
-              <label
-                data-fee-action="select-method" data-payment-method="${method.label}"
-                class="pay-method-option flex items-center justify-between p-3.5 rounded-xl border cursor-pointer transition ${isSelected ? 'border-fee-500 bg-fee-50/50' : 'border-slate-200 hover:border-fee-300'}"
-              >
-                <div class="flex items-center gap-3">
-                  <input type="radio" name="paymethod" ${isSelected ? 'checked' : ''} class="accent-fee-600" />
-                  <span class="text-sm font-bold text-slate-800">${method.label}</span>
-                </div>
-                <i class="fa-solid ${method.icon} ${isSelected ? 'text-fee-600' : 'text-slate-500'}"></i>
-              </label>
-            `;
-          }).join('')}
-        </div>
-
-        <button
-          type="button"
-          data-fee-action="process-payment" data-month-key="${m.key}"
-          class="w-full py-3.5 rounded-xl bg-fee-500 hover:bg-fee-600 text-white font-bold text-sm shadow-lg shadow-fee-500/20 transition active:scale-95 flex items-center justify-center gap-2"
-        >
-          <i class="fa-solid fa-shield-check"></i>
-          <span>Confirm &amp; Pay ${formatINR(total)}</span>
-        </button>
-      `;
-
-      modal.classList.remove('hidden');
-      modal.classList.add('flex');
-    }
-
-    function selectPayMethod(label, el) {
-      state.selectedPaymentMethod = label;
-      root.querySelectorAll(".pay-method-option").forEach((opt) => {
-        opt.classList.remove('border-fee-500', 'bg-fee-50/50');
-        opt.classList.add('border-slate-200');
-      });
-      el.classList.remove('border-slate-200');
-      el.classList.add('border-fee-500', 'bg-fee-50/50');
-    }
-
-    function processFeePayment(monthKey) {
-      const m = state.months.find((item) => item.key === monthKey);
-      if (!m) return;
-      m.paid = true;
-      m.upcoming = false;
-      m.txnId = 'TXN-' + Math.floor(100000 + Math.random() * 900000);
-      m.paymentDate = new Date().toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' });
-      m.paymentMethod = state.selectedPaymentMethod;
-
-      renderFees();
-      showReceiptModal(monthKey);
-      showToast(`${m.monthName} fee paid! Receipt ${m.txnId} generated.`, 'success');
     }
 
     function showReceiptModal(monthKey) {
@@ -508,10 +333,8 @@ export function mountFeesDashboard(root, admissionNumber = '') {
       const monthKey = control.dataset.monthKey;
       switch (control.dataset.feeAction) {
         case 'toggle-month': toggleMonthCard(monthKey); break;
-        case 'open-payment': openPaymentModal(monthKey); break;
+        case 'refresh-ledger': syncFromPortalApi(); break;
         case 'show-receipt': showReceiptModal(monthKey); break;
-        case 'select-method': selectPayMethod(control.dataset.paymentMethod, control); break;
-        case 'process-payment': processFeePayment(monthKey); break;
         case 'close-modal': closeModal(control.dataset.modalId); break;
         case 'remove-toast': control.parentElement.remove(); break;
         case 'print-receipt':
@@ -525,10 +348,12 @@ export function mountFeesDashboard(root, admissionNumber = '') {
     document.addEventListener('click', onFeeDashboardClick);
     updateRealTimeClock();
     const clockInterval = setInterval(updateRealTimeClock, 1000);
+    const ledgerInterval = setInterval(syncFromPortalApi, 30000);
     renderFees();
     syncFromPortalApi();
     return () => {
       clearInterval(clockInterval);
+      clearInterval(ledgerInterval);
       document.removeEventListener('click', onFeeDashboardClick);
     };
 }

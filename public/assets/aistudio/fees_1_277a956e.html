@@ -76,9 +76,13 @@
       <div class="flex flex-wrap items-center justify-between gap-2.5 mb-3">
         <div class="flex items-center gap-2 text-xs text-slate-600 bg-slate-50 px-3 py-1.5 rounded-full border border-slate-100 min-w-0 max-w-full">
           <span class="w-2 h-2 rounded-full bg-fee-500 shrink-0"></span>
-          <span class="truncate">Student: <strong id="student-label" class="text-slate-800">Aarav Kumar (Class 9 • ADM 1001)</strong></span>
+          <span class="truncate">Student: <strong id="student-label" class="text-slate-800">Student</strong></span>
         </div>
         <span id="live-fees-date" class="text-xs font-bold text-slate-500"></span>
+      </div>
+      <div class="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
+        <p id="accountant-sync-status" role="status" aria-live="polite" class="text-xs font-semibold text-slate-500">Connecting to accountant ledger…</p>
+        <button type="button" data-fee-action="refresh-ledger" class="rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50">Refresh ledger</button>
       </div>
 
     </section>
@@ -97,8 +101,8 @@
             <i class="fa-solid fa-shield-halved"></i>
           </div>
           <div>
-            <h3 class="font-bold text-slate-800 text-base">EduSphere Fee Pay</h3>
-            <p class="text-[11px] text-slate-400">256-bit Encrypted School Gateway</p>
+            <h3 class="font-bold text-slate-800 text-base">EduSphere Fee Record</h3>
+            <p class="text-[11px] text-slate-400">Accountant-verified school ledger</p>
           </div>
         </div>
         <button

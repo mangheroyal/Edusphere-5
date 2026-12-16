@@ -11,7 +11,7 @@ const ROLE_ROUTES = {
   },
   teacher: {
     dashboard: 'dashboard', 'teacher-assignments': 'homework', 'teacher-lectures': 'lectures', 'teacher-attendance': 'attendance',
-    'teacher-students': 'students', 'teacher-results': 'results', notices: 'notices', messages: 'messages', settings: 'settings'
+    'teacher-students': 'students', 'teacher-results': 'results', 'teacher-more': 'shortcuts', notices: 'notices', messages: 'messages', settings: 'settings'
   },
   principal: {
     dashboard: 'dashboard', 'principal-classes': 'classes', 'class-students': 'classes/students', 'principal-teachers': 'teachers',
