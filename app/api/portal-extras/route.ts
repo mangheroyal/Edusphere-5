@@ -25,9 +25,11 @@ type Extras = {
   genders: Record<string, string>
   attendanceSubmissions: Rec[]
   subscription: Rec[]
+  onlineTests: Rec[]
+  testAttempts: Rec[]
 }
 
-const emptyExtras = (): Extras => ({ classwork: [], classes: [], leaves: [], profileRequests: [], transport: {}, drivers: [], elibrary: [], exams: [], results: [], notifications: [], messages: [], genders: {}, attendanceSubmissions: [], subscription: [] })
+const emptyExtras = (): Extras => ({ classwork: [], classes: [], leaves: [], profileRequests: [], transport: {}, drivers: [], elibrary: [], exams: [], results: [], notifications: [], messages: [], genders: {}, attendanceSubmissions: [], subscription: [], onlineTests: [], testAttempts: [] })
 function extrasFrom(value: unknown): Extras {
   const base = emptyExtras()
   if (!value || typeof value !== 'object') return base
@@ -47,6 +49,8 @@ function extrasFrom(value: unknown): Extras {
     genders: v.genders && typeof v.genders === 'object' && !Array.isArray(v.genders) ? v.genders : base.genders,
     attendanceSubmissions: Array.isArray(v.attendanceSubmissions) ? v.attendanceSubmissions : base.attendanceSubmissions,
     subscription: Array.isArray(v.subscription) ? v.subscription : base.subscription,
+    onlineTests: Array.isArray(v.onlineTests) ? v.onlineTests : base.onlineTests,
+    testAttempts: Array.isArray(v.testAttempts) ? v.testAttempts : base.testAttempts,
   }
 }
 
@@ -116,7 +120,7 @@ async function handleGET() {
   const schoolClasses = Array.isArray(data.classes) ? data.classes as Rec[] : []
   let out: Extras
   if (scope.role === 'principal') {
-    out = { ...ex, classes: schoolClasses }
+    out = { ...ex, classes: schoolClasses, onlineTests: [], testAttempts: [] }
   } else if (scope.role === 'teacher') {
     out = {
       exams: ex.exams.filter((exam) => exam.classId === scope.classId),
@@ -142,6 +146,8 @@ async function handleGET() {
       genders: { [scope.loginId]: ex.genders[scope.loginId] ?? '' },
       attendanceSubmissions: ex.attendanceSubmissions.filter((item) => item.classId === scope.classId),
       subscription: [],
+      onlineTests: ex.onlineTests.filter((test) => test.classId === scope.classId),
+      testAttempts: [],
     }
   } else if (scope.role === 'accountant') {
     out = {
@@ -170,6 +176,11 @@ async function handleGET() {
       genders: { [scope.loginId]: ex.genders[scope.loginId] ?? '' },
       attendanceSubmissions: [],
       subscription: [],
+      onlineTests: ex.onlineTests.filter((test) => test.classId === scope.classId && test.published === true).map((test) => ({
+        ...test,
+        questions: test.type === 'mcq' && Array.isArray(test.questions) ? (test.questions as Rec[]).map(({ correctIndex: _correctIndex, ...question }) => question) : [],
+      })),
+      testAttempts: ex.testAttempts.filter((attempt) => attempt.studentAdm === scope.loginId),
     }
   } else {
     out = { ...emptyExtras(), elibrary: ex.elibrary, genders: { [scope.loginId]: ex.genders[scope.loginId] ?? '' } }
@@ -202,7 +213,45 @@ async function handlePOST(request: Request) {
       const studentProfile = (adm: string) => students.find((s) => s.adm === adm || s.id === adm)
       const now = new Date().toISOString()
 
-      if (action === 'create-exam' && (role === 'teacher' || role === 'principal')) {
+      if (action === 'create-online-test' && role === 'teacher') {
+        const classId = scope.classId
+        const classes = Array.isArray(data.classes) ? data.classes as Rec[] : []
+        const title = text(body.title, 100)
+        const type = text(body.type, 20)
+        if (!classId || !classes.some((item) => item.id === classId) || !title || !['link', 'mcq'].includes(type)) throw new Error('Choose a title and a valid test type for your assigned class.')
+        let url = ''
+        let questions: Rec[] = []
+        if (type === 'link') {
+          const rawUrl = text(body.url, 600)
+          try {
+            const parsed = new URL(rawUrl)
+            if (!['http:', 'https:'].includes(parsed.protocol)) throw new Error()
+            url = parsed.toString()
+          } catch { throw new Error('Enter a valid online test link starting with http:// or https://.') }
+        } else {
+          const submitted = Array.isArray(body.questions) ? body.questions as Rec[] : []
+          if (submitted.length < 1 || submitted.length > 20) throw new Error('Add between 1 and 20 multiple-choice questions.')
+          questions = submitted.map((item) => ({
+            prompt: text(item.prompt, 500),
+            options: Array.isArray(item.options) ? item.options.slice(0, 4).map((option) => text(option, 200)) : [],
+            correctIndex: Number(item.correctIndex),
+          }))
+          if (questions.some((question) => !question.prompt || !Array.isArray(question.options) || question.options.length !== 4 || question.options.some((option) => !option) || !Number.isInteger(question.correctIndex) || Number(question.correctIndex) < 0 || Number(question.correctIndex) > 3)) throw new Error('Each question needs text, four options, and one correct answer.')
+        }
+        ex.onlineTests.unshift({ id: randomUUID(), classId, title, type, url, questions, published: true, createdBy: scope.loginId, createdAt: now })
+        if (ex.onlineTests.length > 1000) ex.onlineTests.length = 1000
+      } else if (action === 'submit-online-test' && role === 'student') {
+        const testId = text(body.testId, 80)
+        const test = ex.onlineTests.find((item) => item.id === testId && item.classId === scope.classId && item.published === true && item.type === 'mcq')
+        const answers = Array.isArray(body.answers) ? body.answers : []
+        const questions = Array.isArray(test?.questions) ? test.questions as Rec[] : []
+        if (!test || !scope.classId || answers.length !== questions.length || !questions.length) throw new Error('This test is unavailable or your answers are incomplete.')
+        if (ex.testAttempts.some((attempt) => attempt.testId === testId && attempt.studentAdm === scope.loginId)) throw new Error('You have already submitted this test.')
+        if (answers.some((answer) => !Number.isInteger(answer) || Number(answer) < 0 || Number(answer) > 3)) throw new Error('Choose one answer for each question.')
+        const score = questions.reduce((total, question, index) => total + (Number(answers[index]) === Number(question.correctIndex) ? 1 : 0), 0)
+        ex.testAttempts.unshift({ id: randomUUID(), testId, studentAdm: scope.loginId, score, total: questions.length, submittedAt: now })
+        if (ex.testAttempts.length > 10000) ex.testAttempts.length = 10000
+      } else if (action === 'create-exam' && (role === 'teacher' || role === 'principal')) {
         const classId = role === 'teacher' ? scope.classId : text(body.classId, 120)
         const classes = Array.isArray(data.classes) ? (data.classes as Rec[]) : []
         const subjects = Array.isArray(body.subjects) ? (body.subjects as Rec[]) : []

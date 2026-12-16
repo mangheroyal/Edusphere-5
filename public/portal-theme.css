@@ -104,7 +104,7 @@ html, body { min-height: 100%; overflow-x: hidden; overscroll-behavior: none; }
 .es-student-overview__icon--blue { background: #e4eefc; color: var(--es-blue); }
 .es-student-fee-card { display: flex; width: 100%; min-width: 0; flex-direction: column; gap: 14px; padding: 18px; border: 0; border-radius: 24px; background: #e7f4f1; text-align: left; cursor: pointer; transition: transform .15s ease, box-shadow .15s ease; }
 .es-student-fee-card__row { display: flex; min-width: 0; align-items: center; justify-content: space-between; gap: 12px; }
-.es-student-fee-card__row strong { color: #bd3150; font-size: 16px; font-weight: 800; line-height: 1.35; }
+.es-student-fee-card__row strong { min-width: 0; overflow-wrap: anywhere; color: #bd3150; font-size: 16px; font-weight: 800; line-height: 1.35; }
 .es-student-fee-card__row strong.is-paid { color: #1d7a62; }
 .es-student-fee-card__row i { width: 24px; height: 24px; flex: 0 0 auto; color: #2e9a58; }
 .es-student-overview__card:focus-visible, .es-student-fee-card:focus-visible { outline: 3px solid var(--es-teal-700); outline-offset: 3px; }
