@@ -33,7 +33,7 @@ async function extraAction(body) {
   await loadExtras();
 }
 const _fxLoadServices = loadServices;
-loadServices = async function () { await _fxLoadServices(); await loadExtras(); };
+loadServices = async function (options) { await _fxLoadServices(options); await loadExtras(); };
 
 async function fxUpload(files) {
   const uploaded = [];
@@ -571,7 +571,9 @@ renderTeacherAttendanceView = function (school, teacher) {
   const submitted = (extras.attendanceSubmissions || []).some(item => item.classId === classId && item.date === date && item.subjectCode === subject);
   if (date !== toLocalDateStr()) return html;
   if (submitted) return html.replace('Today (Open)', 'Submitted & Locked').replace(/<button(?![^>]*\bdisabled)([^>]*onclick="markStudentSubjectAttendance)/g, '<button disabled$1');
-  return fxAppend(html, `<button type="button" onclick="fxSubmitAttendance('${h(classId)}','${h(subject)}','${h(date)}')" class="fx-btn w-full">Submit attendance</button>`);
+  const absentStudents = students.filter(student => student.subjectAttendance?.[subject]?.[date] === 'absent');
+  const alertOptions = absentStudents.length ? `<div class="es-card p-3 space-y-3" aria-label="Absence alerts"><label class="flex items-start gap-3 text-xs font-bold"><input id="fx-notify-absences" type="checkbox" checked onchange="fxToggleAbsenceOptions(this)" class="mt-0.5 h-4 w-4 accent-teal-700"><span>Send an in-app alert to students marked absent</span></label><div id="fx-absence-options" class="grid grid-cols-1 gap-2 border-t border-[color:var(--es-line)] pt-3 sm:grid-cols-2">${absentStudents.map(student => `<label class="flex items-center gap-2 text-xs"><input type="checkbox" name="fx-absence-recipient" value="${h(student.adm)}" checked class="h-4 w-4 accent-teal-700"><span>${h(student.name)} <span class="text-[color:var(--es-ink-soft)]">(${h(student.adm)})</span></span></label>`).join('')}</div></div>` : '';
+  return fxAppend(html, `${alertOptions}<button type="button" onclick="fxSubmitAttendance('${h(classId)}','${h(subject)}','${h(date)}')" class="fx-btn w-full">Submit attendance${absentStudents.length ? ' and send alerts' : ''}</button>`);
 };
 const _fxMarkSubjectAttendance = markStudentSubjectAttendance;
 markStudentSubjectAttendance = function (adm, code, status) {
@@ -583,14 +585,21 @@ markStudentSubjectAttendance = function (adm, code, status) {
   if ((extras.attendanceSubmissions || []).some(item => item.classId === classId && item.date === date && item.subjectCode === code)) return showToast('Submitted attendance is locked.', 'error');
   _fxMarkSubjectAttendance(adm, code, status);
 };
+function fxToggleAbsenceOptions(toggle) {
+  const options = document.getElementById('fx-absence-options');
+  if (options) options.hidden = !toggle.checked;
+}
 async function fxSubmitAttendance(classId, subjectCode, date) {
   const teacher = fxTeacherSelf();
   if (!teacher || teacher.assignedClassId !== classId || date !== toLocalDateStr()) return fxAlert('Attendance locked', 'Only today’s attendance for your assigned class can be submitted.');
   const students = getSchoolStudents(state.session.schoolId).filter(student => student.classId === classId);
   const entries = students.map(student => ({ adm: student.adm, status: student.subjectAttendance?.[subjectCode]?.[date] || '' }));
   if (!entries.length || entries.some(entry => !['present', 'absent'].includes(entry.status))) return fxAlert('Attendance incomplete', 'Mark every student present or absent before submitting.');
+  const notifyAbsentAdms = document.getElementById('fx-notify-absences')?.checked
+    ? Array.from(document.querySelectorAll('input[name="fx-absence-recipient"]:checked'), input => input.value)
+    : [];
   try {
-    await extraAction({ action: 'submit-attendance', date, classId, subjectCode, entries });
+    await extraAction({ action: 'submit-attendance', date, classId, subjectCode, entries, notifyAbsentAdms });
     render(); showToast('Attendance submitted and locked for this date.', 'success');
   } catch (error) { showToast(error.message, 'error'); }
 }
@@ -1752,7 +1761,8 @@ function fxShowNotifications() {
   const fresh = (extras.notifications || []).filter(n => !n.read && !FX.notifShown[n.id]);
   if (!fresh.length || document.getElementById('modal-root').innerHTML.trim()) return;
   fresh.forEach(n => { FX.notifShown[n.id] = true; });
-  openModal(`<div class="p-6 space-y-3"><div class="flex items-center justify-between gap-2"><div class="flex items-center gap-2"><span class="es-stat__icon"><i data-lucide="bell" class="w-5 h-5"></i></span><h3 class="text-base font-extrabold">New for you</h3></div><button type="button" onclick="closeModal();markAllNoticesRead()" aria-label="Dismiss new updates" class="rounded-xl p-2 text-[color:var(--es-ink-soft)] hover:bg-slate-100"><i data-lucide="x" class="w-4 h-4"></i></button></div>${fresh.map(n => `<div class="es-card p-3"><p class="text-[13px] font-extrabold">${h(n.title)}</p><p class="text-[12px] text-[color:var(--es-ink-soft)] mt-0.5">${h(n.body)}</p></div>`).join('')}<button type="button" class="fx-btn w-full" onclick="closeModal();markAllNoticesRead()">OK</button></div>`);
+  const hasAttendanceAlert = fresh.some(notification => notification.actionType === 'attendance');
+  openModal(`<div class="p-6 space-y-3"><div class="flex items-center justify-between gap-2"><div class="flex items-center gap-2"><span class="es-stat__icon"><i data-lucide="bell" class="w-5 h-5"></i></span><h3 class="text-base font-extrabold">New for you</h3></div><button type="button" onclick="closeModal();markAllNoticesRead()" aria-label="Dismiss new updates" class="rounded-xl p-2 text-[color:var(--es-ink-soft)] hover:bg-slate-100"><i data-lucide="x" class="w-4 h-4"></i></button></div>${fresh.map(n => `<div class="es-card p-3"><p class="text-[13px] font-extrabold">${h(n.title)}</p><p class="text-[12px] text-[color:var(--es-ink-soft)] mt-0.5">${h(n.body)}</p></div>`).join('')}${hasAttendanceAlert ? '<button type="button" class="fx-btn w-full" onclick="closeModal();markAllNoticesRead();navigatePortal(\'attendance\')">Review attendance</button>' : ''}<button type="button" class="fx-btn w-full" onclick="closeModal();markAllNoticesRead()">OK</button></div>`);
 }
 
 function renderStudentQuickAccessPage(student) {
@@ -1788,3 +1798,31 @@ render = function (fromHistory) {
   try { fxLockLeaveButtons(); fxShowNotifications(); } catch (error) { /* decorative hooks must never break rendering */ }
 };
 if (state.screen === 'portal' && !state.booting) loadExtras().then(() => render());
+
+let fxDashboardRefreshInFlight = false;
+async function fxRefreshDashboardData() {
+  const session = state.session;
+  if (fxDashboardRefreshInFlight || document.visibilityState !== 'visible' || state.screen !== 'portal' || !session || session.activeView !== 'dashboard' || session.mustChangePassword || document.getElementById('modal-root')?.innerHTML.trim()) return;
+  fxDashboardRefreshInFlight = true;
+  const scrollTop = document.getElementById('portal-main-scroll')?.scrollTop || 0;
+  const before = JSON.stringify({ data: state.db, fees: serviceData.fees, attendance: extras.attendanceSubmissions, notifications: extras.notifications });
+  try {
+    const response = await fetch('/api/portal-data', { cache: 'no-store' });
+    if (!response.ok) return;
+    const result = await response.json();
+    if (!result.data || state.session !== session) return;
+    state.db = result.data;
+    await loadServices({ silent: true });
+    if (state.session !== session) return;
+    const after = JSON.stringify({ data: state.db, fees: serviceData.fees, attendance: extras.attendanceSubmissions, notifications: extras.notifications });
+    if (before !== after) {
+      render();
+      document.getElementById('portal-main-scroll')?.scrollTo({ top: scrollTop });
+    }
+  } catch { /* The next scheduled refresh retries transient connectivity errors. */ }
+  finally { fxDashboardRefreshInFlight = false; }
+}
+setInterval(fxRefreshDashboardData, 5000);
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') fxRefreshDashboardData();
+});
