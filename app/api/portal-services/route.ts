@@ -12,8 +12,9 @@ export const dynamic = 'force-dynamic'
 type Issue = { id: string; studentAdm: string; title: string; issueDate: string; renewalDate: string; returned: boolean }
 type Fee = { id: string; studentAdm: string; month: string; label: string; amount: number; paid: boolean; issueId?: string; category?: string; paidAt?: string; paidBy?: string; receiptNo?: string; baseFeeClassId?: string; baseFeeKey?: string }
 type FeeItem = { category: string; amount: number }
-type Services = { issues: Issue[]; fees: Fee[]; baseFees: Record<string, FeeItem[]>; receiptAssets?: { letterheadUrl?: string; principalSignatureUrl?: string; accountantSignatureUrl?: string; headOfSchoolSignatureUrl?: string } }
-const empty = (): Services => ({ issues: [], fees: [], baseFees: {} })
+type PaymentAttempt = { feeIds: string[]; status: string }
+type Services = { issues: Issue[]; fees: Fee[]; baseFees: Record<string, FeeItem[]>; payments: PaymentAttempt[]; receiptAssets?: { letterheadUrl?: string; principalSignatureUrl?: string; accountantSignatureUrl?: string; headOfSchoolSignatureUrl?: string } }
+const empty = (): Services => ({ issues: [], fees: [], baseFees: {}, payments: [] })
 function servicesFrom(value: unknown): Services {
   if (!value || typeof value !== 'object') return empty()
   const data = value as Partial<Services>
@@ -21,6 +22,7 @@ function servicesFrom(value: unknown): Services {
     issues: Array.isArray(data.issues) ? data.issues : [],
     fees: Array.isArray(data.fees) ? data.fees : [],
     baseFees: data.baseFees && typeof data.baseFees === 'object' ? data.baseFees : {},
+    payments: Array.isArray(data.payments) ? data.payments as PaymentAttempt[] : [],
     receiptAssets: data.receiptAssets && typeof data.receiptAssets === 'object' ? data.receiptAssets : {},
   }
 }
@@ -85,6 +87,7 @@ async function handlePOST(request: Request) {
       const [row] = await tx.select().from(portalSchoolData).where(eq(portalSchoolData.schoolId, schoolId)).for('update')
       const data = row.data
       const services = servicesFrom(data.services)
+      const activeCheckoutFeeIds = new Set(services.payments.filter(payment => ['creating', 'open', 'refund_pending'].includes(payment.status)).flatMap(payment => payment.feeIds))
       const students = Array.isArray(data.students) ? data.students as Record<string, unknown>[] : []
       const adm = text(body.studentAdm, 120)
       const studentExists = students.some(s => s.adm === adm || s.id === adm)
@@ -103,6 +106,7 @@ async function handlePOST(request: Request) {
         }
       } else if (action === 'set-base-fees' && role === 'accountant') {
         const classId = text(body.classId, 120)
+        if (services.fees.some(fee => fee.baseFeeClassId === classId && activeCheckoutFeeIds.has(fee.id))) throw new Error('A checkout is active for this class. Wait for it to finish or expire before changing the fee plan.')
         const items = Array.isArray(body.items) ? body.items as Record<string, unknown>[] : []
         const classes = Array.isArray(data.classes) ? data.classes as Record<string, unknown>[] : []
         if (!classes.some(item => item.id === classId) || items.length > 20) throw new Error('Choose a valid class and fee items.')
@@ -169,6 +173,8 @@ async function handlePOST(request: Request) {
       } else if (action === 'set-paid' && role === 'accountant') {
         const fee = services.fees.find(f => f.id === body.id)
         if (!fee || typeof body.paid !== 'boolean') throw new Error('Fee item not found.')
+        if (activeCheckoutFeeIds.has(fee.id)) throw new Error('A checkout is active for this fee. Wait for it to finish or expire before changing its payment status.')
+        if (fee.paidBy === 'Stripe') throw new Error('Stripe-confirmed payments cannot be edited here.')
         fee.paid = body.paid
         fee.paidAt = body.paid ? new Date().toISOString() : undefined
         fee.paidBy = body.paid ? current.account.displayName : undefined
@@ -179,11 +185,14 @@ async function handlePOST(request: Request) {
         const stamp = new Date().toISOString()
         const due = services.fees.filter(f => f.studentAdm === adm && f.month === month && !f.paid)
         if (!due.length) throw new Error('Nothing is due for this month.')
+        if (due.some(fee => activeCheckoutFeeIds.has(fee.id))) throw new Error('A checkout is active for one or more fees in this month.')
         const receiptNo = `RC-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${randomUUID().slice(0, 6).toUpperCase()}`
         due.forEach(f => { f.paid = true; f.paidAt = stamp; f.paidBy = current.account.displayName; f.receiptNo = receiptNo })
       } else if (action === 'delete-fee' && role === 'accountant') {
         const fee = services.fees.find(f => f.id === body.id)
         if (!fee || fee.issueId) throw new Error('Library fines cannot be deleted here.')
+        if (activeCheckoutFeeIds.has(fee.id)) throw new Error('A checkout is active for this fee. Wait for it to finish or expire before deleting it.')
+        if (fee.paidBy === 'Stripe') throw new Error('Stripe-confirmed fees cannot be deleted here.')
         services.fees = services.fees.filter(f => f.id !== fee.id)
       } else {
         throw new Error('Action is not permitted.')
