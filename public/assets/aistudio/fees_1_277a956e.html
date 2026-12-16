@@ -20,7 +20,7 @@
             display: ['Plus Jakarta Sans', 'sans-serif'],
           },
           colors: {
-            brand: {
+            fee: {
               50: '#EBF9FA',
               100: '#D3F3EE',
               200: '#BDECE6',
@@ -34,7 +34,7 @@
             iceMint: '#E6F5F3',
           },
           boxShadow: {
-            card: '0 8px 24px -4px rgba(15, 23, 42, 0.06), 0 2px 6px -1px rgba(15, 23, 42, 0.03)',
+            fee: '0 8px 24px -4px rgba(15, 23, 42, 0.06), 0 2px 6px -1px rgba(15, 23, 42, 0.03)',
           }
         }
       }
@@ -42,14 +42,15 @@
   </script>
 
   <style>
-    body {
+    .fees-dashboard {
       background-color: #E6F5F3;
       color: #1E293B;
       font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
     }
 
     @media print {
-      body * { visibility: hidden; }
+      .fees-dashboard * { visibility: hidden; }
+      body.fees-print-mode * { visibility: hidden; }
       #printable-receipt-area,
       #printable-receipt-area * { visibility: visible; }
       #printable-receipt-area {
@@ -64,20 +65,24 @@
     }
   </style>
 </head>
-<body class="min-h-screen antialiased selection:bg-brand-500 selection:text-white">
+<body class="fees-dashboard min-h-screen antialiased selection:bg-fee-500 selection:text-white">
 
   <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
 
   <main class="w-full max-w-5xl mx-auto px-3 sm:px-5 py-3.5 sm:py-5 space-y-4">
 
     <!-- Student & Live Account Summary Card -->
-    <section class="bg-white/90 backdrop-blur-xs rounded-[22px] p-4 sm:p-5 border border-white shadow-card">
+    <section class="bg-white/90 backdrop-blur-xs rounded-[22px] p-4 sm:p-5 border border-white shadow-fee">
       <div class="flex flex-wrap items-center justify-between gap-2.5 mb-3">
         <div class="flex items-center gap-2 text-xs text-slate-600 bg-slate-50 px-3 py-1.5 rounded-full border border-slate-100 min-w-0 max-w-full">
-          <span class="w-2 h-2 rounded-full bg-brand-500 shrink-0"></span>
-          <span class="truncate">Student: <strong id="student-label" class="text-slate-800">Aarav Kumar (Class 9 • ADM 1001)</strong></span>
+          <span class="w-2 h-2 rounded-full bg-fee-500 shrink-0"></span>
+          <span class="truncate">Student: <strong id="student-label" class="text-slate-800">Student</strong></span>
         </div>
         <span id="live-fees-date" class="text-xs font-bold text-slate-500"></span>
+      </div>
+      <div class="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
+        <p id="accountant-sync-status" role="status" aria-live="polite" class="text-xs font-semibold text-slate-500">Connecting to accountant ledger…</p>
+        <button type="button" data-fee-action="refresh-ledger" class="rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50">Refresh ledger</button>
       </div>
 
     </section>
@@ -92,12 +97,12 @@
     <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-100 relative">
       <div class="flex items-center justify-between pb-4 border-b border-slate-100 no-print">
         <div class="flex items-center gap-2.5">
-          <div class="w-9 h-9 rounded-xl bg-brand-100 text-brand-600 flex items-center justify-center">
+          <div class="w-9 h-9 rounded-xl bg-fee-100 text-fee-600 flex items-center justify-center">
             <i class="fa-solid fa-shield-halved"></i>
           </div>
           <div>
-            <h3 class="font-bold text-slate-800 text-base">EduSphere Fee Pay</h3>
-            <p class="text-[11px] text-slate-400">256-bit Encrypted School Gateway</p>
+            <h3 class="font-bold text-slate-800 text-base">EduSphere Fee Record</h3>
+            <p class="text-[11px] text-slate-400">Accountant-verified school ledger</p>
           </div>
         </div>
         <button
@@ -294,7 +299,7 @@
     function showToast(message, type = 'info') {
       const container = document.getElementById('toast-container');
       const toast = document.createElement('div');
-      const palette = type === 'success' ? 'bg-emerald-600 text-white' : 'bg-brand-700 text-white';
+      const palette = type === 'success' ? 'bg-emerald-600 text-white' : 'bg-fee-700 text-white';
       toast.className = `${palette} pointer-events-auto px-4 py-3 rounded-2xl shadow-xl text-xs sm:text-sm font-semibold flex items-center justify-between gap-3 transition-all duration-300`;
       toast.innerHTML = `
         <span class="flex items-center gap-2">
@@ -355,7 +360,7 @@
             <div class="border-t border-slate-100 bg-slate-50/70 px-5 sm:px-6 py-4 space-y-3">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <p class="text-[11px] font-extrabold uppercase tracking-wider text-brand-700">Prescription of Charges &bull; ${m.monthName}</p>
+                  <p class="text-[11px] font-extrabold uppercase tracking-wider text-fee-700">Prescription of Charges &bull; ${m.monthName}</p>
                   <p class="text-[11px] text-slate-500 mt-0.5">Due Date: ${m.dueDate}${m.paid && m.txnId ? ` &bull; Receipt: <strong>${m.txnId}</strong>` : ''}</p>
                 </div>
                 <span class="text-xs font-bold text-slate-500">${m.items.length} charge heads</span>
@@ -365,7 +370,7 @@
                 ${m.items.map((item) => `
                   <div class="flex items-center justify-between gap-3 px-4 py-3">
                     <div class="flex items-center gap-3 min-w-0">
-                      <span class="w-8 h-8 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center shrink-0 text-xs">
+                      <span class="w-8 h-8 rounded-xl bg-fee-50 text-fee-600 flex items-center justify-center shrink-0 text-xs">
                         <i class="fa-solid ${item.icon}"></i>
                       </span>
                       <div class="min-w-0">
@@ -376,19 +381,19 @@
                     <span class="text-xs sm:text-sm font-extrabold text-slate-800 shrink-0">${formatINR(item.amount)}</span>
                   </div>
                 `).join('')}
-                <div class="flex items-center justify-between px-4 py-3 bg-brand-50/40 rounded-b-2xl">
+                <div class="flex items-center justify-between px-4 py-3 bg-fee-50/40 rounded-b-2xl">
                   <span class="text-xs sm:text-sm font-extrabold text-slate-800">Monthly Total</span>
-                  <span class="text-sm sm:text-base font-extrabold text-brand-700">${formatINR(total)}</span>
+                  <span class="text-sm sm:text-base font-extrabold text-fee-700">${formatINR(total)}</span>
                 </div>
               </div>
 
               <div class="flex flex-wrap items-center justify-end gap-2.5 pt-1">
                 ${
                   m.paid
-                    ? `<button type="button" onclick="showReceiptModal('${m.key}')" class="px-5 py-2.5 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-xs sm:text-sm font-bold shadow-sm flex items-center gap-2 transition active:scale-95">
+                    ? `<button type="button" onclick="showReceiptModal('${m.key}')" class="px-5 py-2.5 rounded-xl bg-fee-500 hover:bg-fee-600 text-white text-xs sm:text-sm font-bold shadow-sm flex items-center gap-2 transition active:scale-95">
                         <i class="fa-solid fa-receipt"></i> View Official Receipt
                       </button>`
-                    : `<button type="button" onclick="openPaymentModal('${m.key}')" class="px-5 py-2.5 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-xs sm:text-sm font-bold shadow-sm flex items-center gap-2 transition active:scale-95">
+                    : `<button type="button" onclick="openPaymentModal('${m.key}')" class="px-5 py-2.5 rounded-xl bg-fee-500 hover:bg-fee-600 text-white text-xs sm:text-sm font-bold shadow-sm flex items-center gap-2 transition active:scale-95">
                         <i class="fa-solid fa-lock"></i> Pay ${m.monthName.split(' ')[0]} Fee (${formatINR(total)})
                       </button>`
                 }
@@ -398,7 +403,7 @@
           : '';
 
         return `
-          <article class="bg-white rounded-[22px] shadow-card border ${isOpen ? 'border-brand-300 ring-2 ring-brand-200/50' : 'border-slate-100'} overflow-hidden transition">
+          <article class="bg-white rounded-[22px] shadow-fee border ${isOpen ? 'border-fee-300 ring-2 ring-fee-200/50' : 'border-slate-100'} overflow-hidden transition">
             <button
               type="button"
               onclick="toggleMonthCard('${m.key}')"
@@ -406,13 +411,13 @@
               class="w-full px-5 sm:px-6 py-4 flex items-center justify-between gap-3 text-left hover:bg-slate-50/70 transition cursor-pointer"
             >
               <div class="flex items-center gap-3 min-w-0">
-                <div class="w-10 h-10 rounded-2xl ${isCurrent ? 'bg-brand-500 text-white' : 'bg-brand-50 text-brand-700'} flex items-center justify-center shrink-0">
+                <div class="w-10 h-10 rounded-2xl ${isCurrent ? 'bg-fee-500 text-white' : 'bg-fee-50 text-fee-700'} flex items-center justify-center shrink-0">
                   <i class="fa-regular fa-calendar-check"></i>
                 </div>
                 <div class="min-w-0">
                   <div class="flex items-center gap-2 flex-wrap">
                     <h3 class="text-sm sm:text-base font-extrabold text-slate-800">${m.monthName}</h3>
-                    ${isCurrent ? '<span class="text-[10px] font-extrabold uppercase tracking-wider text-brand-600 bg-brand-50 px-2 py-0.5 rounded-full">Current</span>' : ''}
+                    ${isCurrent ? '<span class="text-[10px] font-extrabold uppercase tracking-wider text-fee-600 bg-fee-50 px-2 py-0.5 rounded-full">Current</span>' : ''}
                   </div>
                   <p class="text-[11px] text-slate-400 mt-0.5">Click to ${isOpen ? 'hide' : 'view'} charge prescription</p>
                 </div>
@@ -436,7 +441,7 @@
           ${monthCardsHtml}
         </div>
 
-        <div class="bg-white rounded-[24px] p-5 sm:p-6 shadow-card border border-slate-100">
+        <div class="bg-white rounded-[24px] p-5 sm:p-6 shadow-fee border border-slate-100">
           <div class="flex items-center justify-between mb-4">
             <h4 class="text-base font-bold text-slate-800">Payment History &amp; Receipts</h4>
             <span class="text-xs font-semibold text-slate-400">${paidMonths.length} Paid</span>
@@ -458,7 +463,7 @@
                   paidMonths.length
                     ? paidMonths.map((m) => `
                         <tr class="hover:bg-slate-50/70">
-                          <td class="py-3 pr-3 font-bold text-brand-600">
+                          <td class="py-3 pr-3 font-bold text-fee-600">
                             <button type="button" onclick="showReceiptModal('${m.key}')" class="hover:underline">${m.txnId || 'REC-' + m.key}</button>
                           </td>
                           <td class="py-3 pr-3 text-slate-700 font-medium">${m.monthName}</td>
@@ -502,7 +507,7 @@
             <p class="text-xs text-slate-500">Student: <strong class="text-slate-700">${state.student.name} (${state.student.className})</strong></p>
             <p class="text-xs text-slate-500 mt-0.5">Fee Month: <strong class="text-slate-700">${m.monthName}</strong></p>
           </div>
-          <p class="text-xl font-extrabold text-brand-600">${formatINR(total)}</p>
+          <p class="text-xl font-extrabold text-fee-600">${formatINR(total)}</p>
         </div>
 
         <p class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2.5">Select Payment Method</p>
@@ -513,13 +518,13 @@
             return `
               <label
                 onclick="selectPayMethod('${method.label}', this)"
-                class="pay-method-option flex items-center justify-between p-3.5 rounded-xl border cursor-pointer transition ${isSelected ? 'border-brand-500 bg-brand-50/50' : 'border-slate-200 hover:border-brand-300'}"
+                class="pay-method-option flex items-center justify-between p-3.5 rounded-xl border cursor-pointer transition ${isSelected ? 'border-fee-500 bg-fee-50/50' : 'border-slate-200 hover:border-fee-300'}"
               >
                 <div class="flex items-center gap-3">
-                  <input type="radio" name="paymethod" ${isSelected ? 'checked' : ''} class="accent-brand-600" />
+                  <input type="radio" name="paymethod" ${isSelected ? 'checked' : ''} class="accent-fee-600" />
                   <span class="text-sm font-bold text-slate-800">${method.label}</span>
                 </div>
-                <i class="fa-solid ${method.icon} ${isSelected ? 'text-brand-600' : 'text-slate-500'}"></i>
+                <i class="fa-solid ${method.icon} ${isSelected ? 'text-fee-600' : 'text-slate-500'}"></i>
               </label>
             `;
           }).join('')}
@@ -528,7 +533,7 @@
         <button
           type="button"
           onclick="processFeePayment('${m.key}')"
-          class="w-full py-3.5 rounded-xl bg-brand-500 hover:bg-brand-600 text-white font-bold text-sm shadow-lg shadow-brand-500/20 transition active:scale-95 flex items-center justify-center gap-2"
+          class="w-full py-3.5 rounded-xl bg-fee-500 hover:bg-fee-600 text-white font-bold text-sm shadow-lg shadow-fee-500/20 transition active:scale-95 flex items-center justify-center gap-2"
         >
           <i class="fa-solid fa-shield-check"></i>
           <span>Confirm &amp; Pay ${formatINR(total)}</span>
@@ -542,11 +547,11 @@
     function selectPayMethod(label, el) {
       state.selectedPaymentMethod = label;
       document.querySelectorAll('.pay-method-option').forEach((opt) => {
-        opt.classList.remove('border-brand-500', 'bg-brand-50/50');
+        opt.classList.remove('border-fee-500', 'bg-fee-50/50');
         opt.classList.add('border-slate-200');
       });
       el.classList.remove('border-slate-200');
-      el.classList.add('border-brand-500', 'bg-brand-50/50');
+      el.classList.add('border-fee-500', 'bg-fee-50/50');
     }
 
     function processFeePayment(monthKey) {
@@ -575,7 +580,7 @@
           <div class="w-12 h-12 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center text-xl mx-auto mb-2.5 no-print">
             <i class="fa-solid fa-check"></i>
           </div>
-          <p class="text-[11px] font-bold uppercase tracking-widest text-brand-700">EduSphere &bull; ${state.student.schoolName}</p>
+          <p class="text-[11px] font-bold uppercase tracking-widest text-fee-700">EduSphere &bull; ${state.student.schoolName}</p>
           <h4 class="text-lg font-extrabold text-slate-800 mt-0.5">Official Monthly Fee Receipt</h4>
           <p class="text-xs text-slate-500 mt-1">Transaction ID: <span class="font-bold text-slate-700">${m.txnId || 'REC-' + m.key}</span></p>
 
@@ -621,7 +626,7 @@
           <button
             type="button"
             onclick="closeModal('payment-modal')"
-            class="flex-1 py-2.5 rounded-xl bg-brand-500 hover:bg-brand-600 text-white font-bold text-xs transition"
+            class="flex-1 py-2.5 rounded-xl bg-fee-500 hover:bg-fee-600 text-white font-bold text-xs transition"
           >
             Done
           </button>
