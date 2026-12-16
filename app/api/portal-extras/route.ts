@@ -329,11 +329,6 @@ async function handlePOST(request: Request) {
         if (ex.attendanceSubmissions.some((item) => item.classId === classId && item.date === date && item.subjectCode === subjectCode)) throw new Error('Attendance for this subject and date was already submitted and is locked.')
         const normalized = entries.map((entry) => ({ adm: text(entry.adm, 120), status: text(entry.status) }))
         if (normalized.some((entry) => !['present', 'absent'].includes(entry.status) || !roster.some((student) => String(student.adm ?? student.id) === entry.adm)) || new Set(normalized.map((entry) => entry.adm)).size !== roster.length) throw new Error('Every student must have exactly one valid attendance mark.')
-        const absentAdms = new Set(normalized.filter((entry) => entry.status === 'absent').map((entry) => entry.adm))
-        const requestedAlerts = body.notifyAbsentAdms === undefined ? [] : body.notifyAbsentAdms
-        if (!Array.isArray(requestedAlerts) || requestedAlerts.length > roster.length) throw new Error('Choose valid students for absence alerts.')
-        const notifyAbsentAdms = requestedAlerts.map((adm) => text(adm, 120))
-        if (new Set(notifyAbsentAdms).size !== notifyAbsentAdms.length || notifyAbsentAdms.some((adm) => !absentAdms.has(adm))) throw new Error('Absence alerts can only be sent to students marked absent.')
         for (const entry of normalized) {
           const student = roster.find((item) => String(item.adm ?? item.id) === entry.adm)!
           const attendance = student.subjectAttendance && typeof student.subjectAttendance === 'object' ? student.subjectAttendance as Rec : {}
@@ -343,14 +338,6 @@ async function handlePOST(request: Request) {
           student.subjectAttendance = attendance
         }
         ex.attendanceSubmissions.unshift({ id: randomUUID(), classId, date, subjectCode, submittedBy: scope.loginId, submittedAt: now, count: normalized.length })
-        for (const adm of notifyAbsentAdms) {
-          ex.notifications.unshift({
-            id: randomUUID(), studentAdm: adm, title: 'Attendance marked absent',
-            body: `You were marked absent on ${date}. If this is incorrect, please contact your teacher.`,
-            actionType: 'attendance', date, read: false,
-          })
-        }
-        if (ex.notifications.length > 5000) ex.notifications.splice(5000)
       } else if (action === 'add-classwork' && (role === 'teacher' || role === 'principal')) {
         const date = text(body.date)
         const subject = text(body.subject, 80)

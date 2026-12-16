@@ -1,7 +1,7 @@
 let serviceData = { issues: [], fees: [], students: [], staff: [], baseFees: {}, receiptAssets: {} };
 let servicesRequestInFlight = null;
 
-async function loadServices(options = {}) {
+async function loadServices() {
   if (servicesRequestInFlight) return servicesRequestInFlight;
   if (!state.session || !['principal', 'librarian', 'accountant', 'student'].includes(state.session.role)) {
     serviceData = { issues: [], fees: [], students: [], staff: [], baseFees: {}, receiptAssets: {} };
@@ -12,11 +12,24 @@ async function loadServices(options = {}) {
       const response = await fetch('/api/portal-services', { cache: 'no-store' });
       if (!response.ok) throw new Error('Unable to load library and fee records.');
       serviceData = await response.json();
-    } catch (error) { if (!options.silent) showToast(error.message, 'error'); }
+    } catch (error) { showToast(error.message, 'error'); }
     finally { servicesRequestInFlight = null; }
   })();
   return servicesRequestInFlight;
 }
+
+async function syncStudentDashboardServices() {
+  if (document.visibilityState !== 'visible' || state.session?.role !== 'student' || state.session?.activeView !== 'dashboard') return;
+  const scroller = document.getElementById('portal-main-scroll');
+  const scrollTop = scroller?.scrollTop || 0;
+  await loadServices();
+  if (state.session?.role !== 'student' || state.session?.activeView !== 'dashboard') return;
+  render();
+  document.getElementById('portal-main-scroll')?.scrollTo({ top: scrollTop });
+}
+
+setInterval(syncStudentDashboardServices, 60000);
+document.addEventListener('visibilitychange', syncStudentDashboardServices);
 
 async function serviceAction(body) {
   const response = await fetch('/api/portal-services', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
